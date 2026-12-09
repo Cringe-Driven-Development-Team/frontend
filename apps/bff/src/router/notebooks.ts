@@ -2,10 +2,14 @@ import {
     createNotebookInput,
     deleteNotebookInput,
     getNotebookInput,
+    importNotebookInput,
     listNotebooksInput,
+    NOTEBOOK_IMPORT_BODY_BYTES,
+    NOTEBOOK_IMPORT_FILE_BYTES,
     renameNotebookInput,
 } from '@cdd/schemas/validate';
 
+import { ApiError } from '../errors.ts';
 import { route } from '../http.ts';
 import { loadNotebook } from '../notebook.ts';
 
@@ -33,6 +37,24 @@ export const notebooks = [
         access: 'authed',
         input: { from: 'json', validate: createNotebookInput },
         handle: ({ go }, input) => go.createNotebook(input),
+    }),
+    route({
+        method: 'POST',
+        path: '/api/notebooks/import',
+        access: 'authed',
+        successStatus: 201,
+        idleTimeout: 180,
+        input: {
+            from: 'multipart',
+            validate: importNotebookInput,
+            multipartLimit: NOTEBOOK_IMPORT_BODY_BYTES,
+        },
+        handle: ({ go, signal }, { name, file }) => {
+            if (file.size > NOTEBOOK_IMPORT_FILE_BYTES) {
+                throw new ApiError(413, 'Файл блокнота больше 128 МиБ');
+            }
+            return go.importNotebook(name, file, signal);
+        },
     }),
     /** Переименование: имя по правилам создания, пробелы по краям обрезает Go. */
     route({

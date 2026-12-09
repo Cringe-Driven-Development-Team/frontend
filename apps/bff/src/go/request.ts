@@ -12,10 +12,10 @@ const identity = createClient<IdentityPaths>({
         createGoFetch(env.IDENTITY_API_URL, env.BFF_KEY, env.identityTls),
     ),
 });
+const fetchWorkspace = createGoFetch(env.WORKSPACE_API_URL, env.BFF_KEY, env.workspaceTls);
 const workspace = createClient<WorkspacePaths>({
-    transport: observeUpstream(
-        'workspace',
-        createGoFetch(env.WORKSPACE_API_URL, env.BFF_KEY, env.workspaceTls),
+    transport: observeUpstream('workspace', (path, init) =>
+        fetchWorkspace(path, init, path === '/notebooks/import' ? 120_000 : undefined),
     ),
 });
 const onlineconf = createClient<OnlineConfPaths>({

@@ -13,6 +13,7 @@ import { DeleteNotebookDialog } from '@modules/notebookDelete/DeleteNotebookDial
 import { hideSnackbar, showSnackbar } from '@stores/snackbar';
 import { plural } from '@utils/plural';
 import { CreateNotebookDialog } from './CreateNotebookDialog';
+import { ImportNotebookDialog } from './ImportNotebookDialog';
 import { PAGE_SIZE, appendPage, fromFirstPage, removeItem, type Loaded } from './list';
 import styles from './NotebooksPage.module.css';
 
@@ -68,6 +69,7 @@ export function NotebooksPage() {
     const [attempt, setAttempt] = useState(0);
     const sentinel = useRef<HTMLDivElement>(null);
     const [creating, setCreating] = useState(false);
+    const [importing, setImporting] = useState(false);
     const [deleting, setDeleting] = useState<NotebookSummary | null>(null);
 
     useEffect(() => {
@@ -132,6 +134,7 @@ export function NotebooksPage() {
         list.loaded.items.length === 0 &&
         list.loaded.nextCursor === null;
     const openCreate = () => setCreating(true);
+    const openImport = () => setImporting(true);
     const content = useRef<HTMLDivElement>(null);
     // Один key списка при загрузке и после неё сохраняет DOM-якорь для ResizeObserver.
     const grid = useRef<HTMLUListElement>(null);
@@ -181,14 +184,19 @@ export function NotebooksPage() {
                         </p>
                     </div>
                     {!isEmpty && (
-                        <Button
-                            key="create"
-                            icon="plus"
-                            className={styles.create}
-                            onClick={openCreate}
-                        >
-                            Новый блокнот
-                        </Button>
+                        <div key="actions" className={styles.listActions}>
+                            <Button
+                                key="import"
+                                icon="upload"
+                                variant="secondary"
+                                onClick={openImport}
+                            >
+                                Загрузить
+                            </Button>
+                            <Button key="create" icon="plus" onClick={openCreate}>
+                                Новый блокнот
+                            </Button>
+                        </div>
                     )}
                 </div>
                 {list.status === 'loading' && (
@@ -228,15 +236,30 @@ export function NotebooksPage() {
                     <StateBlock
                         key="empty"
                         title="Блокнотов пока нет"
-                        description="Создайте первый — он откроется сразу. Python и популярные библиотеки уже установлены."
+                        description="Создайте первый или загрузите готовый .ipynb — он откроется сразу. Python и популярные библиотеки уже установлены."
+                        actionsClassName={styles.emptyActions}
                     >
-                        <Button icon="plus" onClick={openCreate}>
+                        <Button key="import" icon="upload" variant="secondary" onClick={openImport}>
+                            Загрузить
+                        </Button>
+                        <Button key="create" icon="plus" onClick={openCreate}>
                             Новый блокнот
                         </Button>
                     </StateBlock>
                 )}
             </div>
             {creating && <CreateNotebookDialog key="create" onClose={() => setCreating(false)} />}
+            {importing && (
+                <ImportNotebookDialog
+                    key="import"
+                    onClose={() => setImporting(false)}
+                    onCheckList={() => {
+                        setImporting(false);
+                        setList({ status: 'loading' });
+                        setAttempt((current) => current + 1);
+                    }}
+                />
+            )}
             {deleting && (
                 <DeleteNotebookDialog
                     key="delete"

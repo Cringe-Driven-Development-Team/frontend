@@ -578,6 +578,17 @@ export const avatarInput = validator(
     object({ avatar: file({ min: 1, max: AVATAR_MAX_BYTES }) }, 'strict'),
 );
 
+/** Максимальный размер файла импорта IPYNB по контракту Workspace. */
+export const NOTEBOOK_IMPORT_FILE_BYTES = 128 * 1024 * 1024;
+
+/** Максимум для файла, названия и служебных частей multipart при импорте IPYNB. */
+export const NOTEBOOK_IMPORT_BODY_BYTES = 129 * 1024 * 1024;
+
+/** Multipart импорта. Избыточный размер файла отдельно возвращает 413. */
+export const importNotebookInput = validator(
+    object({ name: string({ pattern: /^[\s\S]{1,128}$/u }), file: file({ min: 1 }) }, 'strict'),
+);
+
 /** Предел размера файла окружения: 3 ГиБ. */
 export const MAX_FILE_BYTES = 3_221_225_472;
 /** Размер части загрузки: 1 МиБ. */

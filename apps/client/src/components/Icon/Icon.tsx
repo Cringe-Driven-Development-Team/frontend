@@ -31,6 +31,7 @@ import StopIcon from '@assets/icons/stop.svg?react';
 import TargetIcon from '@assets/icons/target.svg?react';
 import TrashIcon from '@assets/icons/trash.svg?react';
 import UpIcon from '@assets/icons/up.svg?react';
+import UploadIcon from '@assets/icons/upload.svg?react';
 import UserIcon from '@assets/icons/user.svg?react';
 import styles from './Icon.module.css';
 
@@ -59,6 +60,7 @@ const ICONS = {
     file: FileIcon,
     folder: FolderIcon,
     download: DownloadIcon,
+    upload: UploadIcon,
     search: SearchIcon,
     more: MoreIcon,
     power: PowerIcon,
