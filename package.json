@@ -12,6 +12,7 @@
         "dev:tunnel": "bun scripts/dev/tunnel.ts",
         "dev:workspace-mock": "bun run --cwd apps/bff dev:workspace-mock",
         "preview": "bun scripts/dev/preview.ts",
+        "verify:notebook-import": "bun scripts/dev/verify-notebook-import.ts",
         "dev:trust-windows": "bun scripts/dev/trust-windows.ts",
         "build": "turbo run build",
         "image": "turbo run build && docker build -f apps/bff/Dockerfile -t cdd-bff:local .",
