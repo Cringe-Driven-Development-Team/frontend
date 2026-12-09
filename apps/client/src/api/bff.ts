@@ -3,7 +3,7 @@ import { createClient, type HttpMethod, type OptionsArg } from '@cdd-team/http-c
 import type { RuntimeSession } from '@cdd/schemas/types';
 import { runtimeSessionValue } from '@cdd/schemas/validate';
 import { isAbort } from '@stores/connection';
-import { browserTransport } from './transport';
+import { browserTransport, readFromBff } from './transport';
 
 /** Путь API BFF. */
 type BffPath = keyof BffPaths & string;
@@ -269,12 +269,16 @@ export async function api<P extends BffPath, M extends keyof BffPaths[P] & HttpM
         }
     }
     if (!isProtected(path)) return send(method, path, ...options);
+    return protectedRequest(() => send(method, path, ...options));
+}
+
+async function protectedRequest<T>(request: () => Promise<T>): Promise<T> {
     if (closing) throw sessionChanged();
     const started = generation;
     const { promise: pending, resolve } = Promise.withResolvers<void>();
     inflight.add(pending);
     try {
-        const result = await send(method, path, ...options);
+        const result = await request();
         if (generation !== started) throw sessionChanged();
         return result;
     } catch (error) {
@@ -291,6 +295,35 @@ export async function api<P extends BffPath, M extends keyof BffPaths[P] & HttpM
         inflight.delete(pending);
         resolve();
     }
+}
+
+/**
+ * Получает файл сохранённого блокнота и заголовок с именем файла.
+ * @param notebookId блокнот
+ * @param signal отмена скачивания при уходе со страницы
+ */
+export function downloadNotebook(
+    notebookId: number,
+    signal: AbortSignal,
+): Promise<{ blob: Blob; disposition: string }> {
+    return protectedRequest(async () => {
+        const response = await readFromBff(
+            `/api/notebooks/${notebookId}/export`,
+            { signal },
+            async (res) => ({
+                status: res.status,
+                disposition: res.headers.get('Content-Disposition'),
+                blob: await res.blob(),
+            }),
+        );
+        if (response.status === 401) {
+            throw new BffError('http', 'Сессия завершена', { status: 401, code: 'UNAUTHORIZED' });
+        }
+        if (response.status !== 200 || !response.disposition || response.blob.size === 0) {
+            throw new BffError('protocol', 'Не получен файл блокнота', { status: response.status });
+        }
+        return { blob: response.blob, disposition: response.disposition };
+    });
 }
 
 /**

@@ -31,16 +31,28 @@ export function isAbort(error: unknown): boolean {
  * `fetch`, который следит за соединением: любой полученный целиком HTTP-ответ, в том числе ошибка,
  * означает, что BFF доступен, а отказ запроса или обрыв тела — что ответа получить не удалось.
  */
-export async function fetchTracked(
-    input: RequestInfo | URL,
-    init?: RequestInit,
-): Promise<Response> {
-    try {
-        const response = await fetch(input, init);
-        // тело тоже может оборваться: BFF доступен, только когда ответ получен целиком
+export function fetchTracked(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+    return readTracked(input, init, async (response) => {
         await response.clone().arrayBuffer();
-        confirmConnection();
         return response;
+    });
+}
+
+/**
+ * Читает HTTP-ответ с учётом соединения. Для файла читатель потребляет тело один раз.
+ * @param input адрес запроса
+ * @param init параметры запроса
+ * @param read чтение ответа
+ */
+export async function readTracked<T>(
+    input: RequestInfo | URL,
+    init: RequestInit | undefined,
+    read: (response: Response) => Promise<T>,
+): Promise<T> {
+    try {
+        const result = await read(await fetch(input, init));
+        confirmConnection();
+        return result;
     } catch (error) {
         // отмена запроса — не потеря соединения
         if (!isAbort(error)) setLost(true);

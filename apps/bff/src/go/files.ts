@@ -1,19 +1,13 @@
 import type { Validator } from '@cdd/schemas/validate';
 
-import { env } from '../env.ts';
 import type { Session } from '../session/session.ts';
 import { GoError } from './errors.ts';
-import { createGoFetch, GO_TIMEOUT_MS } from './fetch.ts';
-import { observeUpstream } from './metrics.ts';
-import { toGoError } from './request.ts';
+import { GO_TIMEOUT_MS } from './fetch.ts';
+import { toGoError, workspaceFetch } from './request.ts';
 import { workspaceCheckResponse } from './responses.ts';
 
 /** Таймаут файловой команды: Go ждёт заголовков агента до 30 с. */
 const COMMAND_TIMEOUT_MS = 35_000;
-const fetchWorkspace = observeUpstream(
-    'workspace',
-    createGoFetch(env.WORKSPACE_API_URL, env.BFF_KEY, env.workspaceTls),
-);
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null;
@@ -59,13 +53,11 @@ export const filesFetch = (
     session.call((auth) => {
         const headers = new Headers(init.headers);
         for (const [key, value] of new Headers(auth.headers)) headers.set(key, value);
-        return fetchWorkspace(
+        return workspaceFetch(
             `/runtime-sessions/${sessionId}/workspace/${tail}`,
             { ...init, headers },
             timeoutMs,
-        ).catch((err: unknown) => {
-            throw toGoError(err);
-        });
+        );
     });
 
 /**

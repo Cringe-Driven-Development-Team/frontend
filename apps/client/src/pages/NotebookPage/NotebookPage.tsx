@@ -58,6 +58,7 @@ import { useForcedColors, useNarrow, useTouchDevice } from '@utils/media';
 import { notebookView } from './access';
 import { FILES_BUTTON_ID, FilesPanel } from './files/FilesPanel';
 import { NotebookMenu, RenameDialog, TerminateDialog } from './Actions';
+import { useNotebookExport } from './useNotebookExport';
 import { ConflictBanner, ConflictDialog, OrphanDraft } from './Conflict';
 import { Outputs, type NbOutput } from './Output';
 import {
@@ -303,6 +304,7 @@ function NotebookView({ source }: { source: Source }) {
     const view = loaded && notebookView(loaded.access, viaLink);
     /** По ссылке своё не открывается: режим чтения и до ответа сервера */
     const readOnly = view?.readOnly ?? viaLink;
+    const notebookExport = useNotebookExport(id, readOnly);
     const canShare = loaded?.access.can_manage_sharing === true;
     /** Открыт с правом правки: при уходе есть что досылать */
     const editableRef = useRef(false);
@@ -703,15 +705,19 @@ function NotebookView({ source }: { source: Source }) {
                             Поделиться
                         </Button>
                     )}
-                    {ready && !readOnly && (
+                    {ready && !viaLink && (
                         <NotebookMenu
                             key="menu"
+                            notebookExport={{
+                                ...notebookExport,
+                                running: buttons.running !== undefined,
+                            }}
                             terminate={buttons.terminate}
                             onShare={canShare && narrow ? () => setDialog('share') : undefined}
-                            onFiles={narrow ? () => setFilesNotebook(id) : undefined}
-                            onRename={() => setDialog('rename')}
-                            onTerminate={() => setDialog('terminate')}
-                            onDelete={() => setDeleting(true)}
+                            onFiles={!readOnly && narrow ? () => setFilesNotebook(id) : undefined}
+                            onRename={readOnly ? undefined : () => setDialog('rename')}
+                            onTerminate={readOnly ? undefined : () => setDialog('terminate')}
+                            onDelete={readOnly ? undefined : () => setDeleting(true)}
                         />
                     )}
                     <ProfileLink key="profile" />

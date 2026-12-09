@@ -68,6 +68,13 @@
     background: var(--color-border);
 }
 
+.hint {
+    margin: 0;
+    padding: 0 12px 6px 38px;
+    color: var(--color-text-secondary);
+    font: var(--font-caption);
+}
+
 .spin {
     animation: spin 1.2s linear infinite;
 
