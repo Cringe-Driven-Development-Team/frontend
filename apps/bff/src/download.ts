@@ -9,11 +9,7 @@ import { createSession, type Session } from './session/session.ts';
 /** Путь скачивания файла окружения. */
 export const DOWNLOAD_PATH = '/api/runtime-sessions/:id/files/downloads/:transferId';
 
-/** Путь скачивания сохранённого блокнота. */
-export const NOTEBOOK_EXPORT_PATH = '/api/notebooks/:id/export';
-
-const fileRoute = new URLPattern({ pathname: DOWNLOAD_PATH });
-const exportRoute = new URLPattern({ pathname: NOTEBOOK_EXPORT_PATH });
+const route = new URLPattern({ pathname: DOWNLOAD_PATH });
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /** Заголовки ответа Go, которые видит браузер. */
@@ -28,9 +24,48 @@ const PASSED = [
     'X-Content-Type-Options',
 ];
 
+function downloadResponse(res: Response, headers: Headers): Response {
+    for (const name of PASSED) {
+        const value = res.headers.get(name);
+        if (value) headers.set(name, value);
+    }
+    return new Response(res.body, { status: res.status, headers });
+}
+
 /**
- * Скачивание файла окружения или сохранённого блокнота. Чужой сайт отсекает `Sec-Fetch-Site`.
- * Тело Go отдаётся потоком как есть: `Response` с `type: 'direct'`
+ * Поток сохранённого снимка Workspace с серверным именем файла.
+ * @param session сессия запроса
+ * @param id блокнот
+ * @param signal отмена запроса при отключении клиента
+ */
+export async function exportNotebook(
+    session: Session,
+    id: number,
+    signal: AbortSignal,
+): Promise<Response> {
+    const res = await session.call(({ headers: auth }) => {
+        const headers = new Headers(auth);
+        headers.set('Accept-Encoding', 'identity');
+        return workspaceFetch(`/notebooks/${id}/export`, { method: 'GET', headers, signal }, null);
+    });
+    if (res.status !== 200) {
+        await filesJson(res, workspaceDoneResponse);
+        throw new GoError('unexpected', 'Экспорт блокнота: ответ Go не по контракту');
+    }
+    if (
+        !res.body ||
+        !res.headers.get('Content-Disposition') ||
+        res.headers.get('Content-Type') !== 'application/x-ipynb+json'
+    ) {
+        await res.body?.cancel();
+        throw new GoError('unexpected', 'Экспорт блокнота: Go не вернул файл');
+    }
+    return downloadResponse(res, new Headers({ 'Cache-Control': 'private, no-store' }));
+}
+
+/**
+ * Скачивание файла окружения штатным загрузчиком браузера. `X-CSRF` он поставить не может: чужой
+ * сайт отсекает `Sec-Fetch-Site`. Тело Go отдаётся потоком как есть: `Response` с `type: 'direct'`
  * читал бы файл без учёта скорости получателя.
  * @param req запрос браузера
  * @param server сервер, принявший запрос
@@ -43,13 +78,15 @@ export async function downloadFile(
     const headers = new Headers({ 'Cache-Control': 'private, no-store' });
     let session: Session | undefined;
     try {
-        const file = fileRoute.exec(req.url)?.pathname.groups;
-        const notebookId = exportRoute.exec(req.url)?.pathname.groups.id;
-        const fileId = file?.id;
-        const transferId = file?.transferId;
-        const isFile = fileId && transferId && UUID.test(fileId) && UUID.test(transferId);
-        const isNotebook = notebookId && /^[1-9]\d*$/.test(notebookId);
-        if (req.method !== 'GET' || (!isFile && !isNotebook)) {
+        const params = route.exec(req.url)?.pathname.groups;
+        const { id, transferId } = params ?? {};
+        if (
+            req.method !== 'GET' ||
+            !id ||
+            !transferId ||
+            !UUID.test(id) ||
+            !UUID.test(transferId)
+        ) {
             throw new ApiError(404, 'Нет такого метода API');
         }
         const site = req.headers.get('Sec-Fetch-Site');
@@ -58,45 +95,26 @@ export async function downloadFile(
         }
         session = await createSession(req);
         headers.set('X-Request-ID', session.requestId);
-        let res: Response;
-        if (isFile) {
-            // Простой и обрыв файла окружения ограничивает Go.
-            server.timeout(req, 0);
-            const asked = new Headers({ 'Accept-Encoding': 'identity' });
-            for (const name of ['Range', 'If-Range']) {
-                const value = req.headers.get(name);
-                if (value) asked.set(name, value);
-            }
-            res = await filesFetch(
-                session,
-                fileId,
-                `transfers/${transferId}/download`,
-                { method: 'GET', headers: asked, signal: req.signal },
-                null,
-            );
-        } else {
-            // Go готовит снимок до первого байта. При передаче ограничиваем только простой.
-            server.timeout(req, 60);
-            res = await session.call(({ headers: auth }) => {
-                const upstream = new Headers(auth);
-                upstream.set('Accept-Encoding', 'identity');
-                return workspaceFetch(
-                    `/notebooks/${notebookId}/export`,
-                    { method: 'GET', headers: upstream, signal: req.signal },
-                    null,
-                );
-            });
+        // простой и обрыв ограничивает Go: 60 с без движения
+        server.timeout(req, 0);
+        const asked = new Headers({ 'Accept-Encoding': 'identity' });
+        for (const name of ['Range', 'If-Range']) {
+            const value = req.headers.get(name);
+            if (value) asked.set(name, value);
         }
+        const res = await filesFetch(
+            session,
+            id,
+            `transfers/${transferId}/download`,
+            { method: 'GET', headers: asked, signal: req.signal },
+            null,
+        );
         session.setCookies(headers);
-        if (res.status !== 200 && !(isFile && (res.status === 206 || res.status === 416))) {
+        if (![200, 206, 416].includes(res.status)) {
             await filesJson(res, workspaceDoneResponse);
             throw new GoError('unexpected', 'Скачивание: ответ Go не по контракту');
         }
-        for (const name of PASSED) {
-            const value = res.headers.get(name);
-            if (value) headers.set(name, value);
-        }
-        return new Response(res.body, { status: res.status, headers });
+        return downloadResponse(res, headers);
     } catch (e) {
         const error = toApiError(e);
         logApiError(req, error);

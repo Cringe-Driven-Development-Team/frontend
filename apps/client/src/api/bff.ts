@@ -2,8 +2,8 @@ import type { ApiErrorBody, BffPaths, ErrorCode, ValidationErrors } from '@cdd/b
 import { createClient, type HttpMethod, type OptionsArg } from '@cdd-team/http-client';
 import type { RuntimeSession } from '@cdd/schemas/types';
 import { runtimeSessionValue } from '@cdd/schemas/validate';
-import { isAbort } from '@stores/connection';
-import { browserTransport, readFromBff } from './transport';
+import { isAbort, trackConnection } from '@stores/connection';
+import { browserTransport } from './transport';
 
 /** Путь API BFF. */
 type BffPath = keyof BffPaths & string;
@@ -150,11 +150,19 @@ const isErrorBody = (data: unknown): data is ApiErrorBody => {
     );
 };
 
-/** Общий клиент по карте маршрутов BFF: путь, query, JSON и multipart собирает он. */
-const client = createClient<BffPaths>({ transport: browserTransport });
+const attachment = (headers: Headers): string | undefined => {
+    const value = headers.get('Content-Disposition');
+    return value && /^attachment\s*;/i.test(value) ? value : undefined;
+};
+
+/** Общий клиент по карте маршрутов BFF. Ошибки с телом JSON разбираются и для скачиваний. */
+const client = createClient<BffPaths>({
+    transport: browserTransport,
+    readAsBlob: (res) => res.status === 200 && attachment(res.headers) !== undefined,
+});
 
 /**
- * Один HTTP-запрос к BFF: успешный DTO или {@link BffError}. Успех — только 200 с JSON или 204;
+ * Один HTTP-запрос к BFF: успешный DTO, файл или {@link BffError}. Успех — 200 с JSON/файлом или 204;
  * всё остальное, что не ошибка по протоколу, — `protocol`.
  * @param method HTTP-метод маршрута
  * @param path путь маршрута
@@ -169,12 +177,16 @@ async function send<P extends BffPath, M extends keyof BffPaths[P] & HttpMethod>
 ): Promise<Output<P, M>> {
     let res;
     try {
-        res = await client.request(method, path, ...options);
+        res = await trackConnection(() => client.request(method, path, ...options));
     } catch (error) {
         if (isAbort(error)) {
             throw new BffError('abort', 'Запрос отменён');
         }
         throw new BffError('network', 'BFF недоступен');
+    }
+    const disposition = attachment(res.headers);
+    if (res.status === 200 && res.data instanceof Blob && res.data.size > 0 && disposition) {
+        return { blob: res.data, disposition } as Output<P, M>;
     }
     const json = res.headers.get('Content-Type')?.startsWith('application/json') ?? false;
     // общий клиент отдаёт непарсящийся JSON строкой, пустое тело — undefined; ни того, ни другого
@@ -269,16 +281,12 @@ export async function api<P extends BffPath, M extends keyof BffPaths[P] & HttpM
         }
     }
     if (!isProtected(path)) return send(method, path, ...options);
-    return protectedRequest(() => send(method, path, ...options));
-}
-
-async function protectedRequest<T>(request: () => Promise<T>): Promise<T> {
     if (closing) throw sessionChanged();
     const started = generation;
     const { promise: pending, resolve } = Promise.withResolvers<void>();
     inflight.add(pending);
     try {
-        const result = await request();
+        const result = await send(method, path, ...options);
         if (generation !== started) throw sessionChanged();
         return result;
     } catch (error) {
@@ -295,35 +303,6 @@ async function protectedRequest<T>(request: () => Promise<T>): Promise<T> {
         inflight.delete(pending);
         resolve();
     }
-}
-
-/**
- * Получает файл сохранённого блокнота и заголовок с именем файла.
- * @param notebookId блокнот
- * @param signal отмена скачивания при уходе со страницы
- */
-export function downloadNotebook(
-    notebookId: number,
-    signal: AbortSignal,
-): Promise<{ blob: Blob; disposition: string }> {
-    return protectedRequest(async () => {
-        const response = await readFromBff(
-            `/api/notebooks/${notebookId}/export`,
-            { signal },
-            async (res) => ({
-                status: res.status,
-                disposition: res.headers.get('Content-Disposition'),
-                blob: await res.blob(),
-            }),
-        );
-        if (response.status === 401) {
-            throw new BffError('http', 'Сессия завершена', { status: 401, code: 'UNAUTHORIZED' });
-        }
-        if (response.status !== 200 || !response.disposition || response.blob.size === 0) {
-            throw new BffError('protocol', 'Не получен файл блокнота', { status: response.status });
-        }
-        return { blob: response.blob, disposition: response.disposition };
-    });
 }
 
 /**

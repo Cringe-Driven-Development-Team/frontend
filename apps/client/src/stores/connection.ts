@@ -28,29 +28,12 @@ export function isAbort(error: unknown): boolean {
 }
 
 /**
- * `fetch`, который следит за соединением: любой полученный целиком HTTP-ответ, в том числе ошибка,
- * означает, что BFF доступен, а отказ запроса или обрыв тела — что ответа получить не удалось.
+ * Учитывает результат получения и чтения HTTP-ответа при определении доступности BFF.
+ * @param request запрос вместе с чтением тела
  */
-export function fetchTracked(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-    return readTracked(input, init, async (response) => {
-        await response.clone().arrayBuffer();
-        return response;
-    });
-}
-
-/**
- * Читает HTTP-ответ с учётом соединения. Для файла читатель потребляет тело один раз.
- * @param input адрес запроса
- * @param init параметры запроса
- * @param read чтение ответа
- */
-export async function readTracked<T>(
-    input: RequestInfo | URL,
-    init: RequestInit | undefined,
-    read: (response: Response) => Promise<T>,
-): Promise<T> {
+export async function trackConnection<T>(request: () => Promise<T>): Promise<T> {
     try {
-        const result = await read(await fetch(input, init));
+        const result = await request();
         confirmConnection();
         return result;
     } catch (error) {
@@ -64,6 +47,9 @@ export async function readTracked<T>(
 export function watchConnection(): void {
     window.addEventListener('offline', () => setLost(true));
     window.addEventListener('online', () => {
-        fetchTracked('/robots.txt', { cache: 'no-store' }).catch(() => undefined);
+        trackConnection(async () => {
+            const response = await fetch('/robots.txt', { cache: 'no-store' });
+            await response.arrayBuffer();
+        }).catch(() => undefined);
     });
 }

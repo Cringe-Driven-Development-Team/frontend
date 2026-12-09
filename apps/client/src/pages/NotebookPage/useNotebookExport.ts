@@ -1,4 +1,4 @@
-import { downloadNotebook, onSessionClosing, sessionGuard } from '@api/bff';
+import { api, onSessionClosing, sessionGuard } from '@api/bff';
 import { useLayoutEffect, useRef, useState } from '@cdd-team/react';
 import { flush, useNotebookStore } from '@stores/notebook';
 import { hideSnackbar, showSnackbar } from '@stores/snackbar';
@@ -74,7 +74,10 @@ export function useNotebookExport(notebookId: number, readOnly: boolean) {
             if (signal.aborted) return;
             guard();
             setPhase('downloading');
-            const { blob, disposition } = await downloadNotebook(notebookId, signal);
+            const { blob, disposition } = await api('GET', '/api/notebooks/export', {
+                params: { query: { id: notebookId } },
+                init: { signal },
+            });
             if (signal.aborted) return;
             const link = document.createElement('a');
             const url = URL.createObjectURL(blob);

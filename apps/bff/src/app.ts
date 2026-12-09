@@ -1,4 +1,4 @@
-import { DOWNLOAD_PATH, NOTEBOOK_EXPORT_PATH, downloadFile } from './download.ts';
+import { DOWNLOAD_PATH, downloadFile } from './download.ts';
 import { errorBody, ApiError } from './errors.ts';
 import { upstreamMetrics } from './go/metrics.ts';
 import { serveRoute, type Route } from './http.ts';
@@ -80,7 +80,6 @@ export function createApp(deps: AppDeps): App {
 
     const download = logged(downloadFile);
     const pattern = new URLPattern({ pathname: DOWNLOAD_PATH });
-    const exportPattern = new URLPattern({ pathname: NOTEBOOK_EXPORT_PATH });
 
     return async (req, server) => {
         const { pathname } = new URL(req.url);
@@ -88,9 +87,7 @@ export function createApp(deps: AppDeps): App {
         const route = method === 'GET' || method === 'POST' ? table[pathname]?.[method] : undefined;
         if (route) return route(req, server);
         if (pathname === '/health') return notFound();
-        if (pattern.test({ pathname }) || exportPattern.test({ pathname })) {
-            return download(req, server);
-        }
+        if (pattern.test({ pathname })) return download(req, server);
         return fallback(req, server);
     };
 }

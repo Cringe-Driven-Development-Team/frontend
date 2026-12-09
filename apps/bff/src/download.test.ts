@@ -10,7 +10,7 @@ const TRANSFER = '4fe04fa8-51eb-4b60-8051-a172aa1d53e7';
 const PATH = `/api/runtime-sessions/${ID}/files/downloads/${TRANSFER}`;
 const MIB = 1024 * 1024;
 const DISPOSITION = `attachment; filename="_ #1.csv"; filename*=UTF-8''%D0%94%20%231%25.csv`;
-const EXPORT_PATH = '/api/notebooks/42/export';
+const EXPORT_PATH = '/api/notebooks/export?id=42';
 const EXPORT_DISPOSITION = "attachment; filename*=utf-8''%D0%9E%D1%82%D1%87%D1%91%D1%82.ipynb";
 
 const bff = await listenTestApp(createApp({ template: '', publicFiles: new Map() }));
@@ -34,12 +34,12 @@ test('экспорт передаёт полномочия читателя и �
         });
     };
     const url = new URL(EXPORT_PATH, bff.url);
-    expect((await fetch(url)).status).toBe(401);
+    expect((await fetch(url, { headers: { 'X-CSRF': '1' } })).status).toBe(401);
     expect(
         (await fetch(url, { headers: { Cookie: auth, 'Sec-Fetch-Site': 'cross-site' } })).status,
     ).toBe(403);
     const response = await fetch(url, {
-        headers: { Cookie: auth, 'Sec-Fetch-Site': 'same-origin' },
+        headers: { Cookie: auth, 'Sec-Fetch-Site': 'same-origin', 'X-CSRF': '1' },
     });
     expect(seen).toHaveLength(1);
     expect(new URL(seen[0]!.url).pathname).toBe('/api/v1/notebooks/42/export');
@@ -54,7 +54,9 @@ test('экспорт передаёт полномочия читателя и �
 
 test('отказ в доступе к экспорту остаётся ошибкой API', async () => {
     upstream.handle = () => Response.json({ code: 'not_found' }, { status: 404 });
-    const response = await fetch(new URL(EXPORT_PATH, bff.url), { headers: { Cookie: auth } });
+    const response = await fetch(new URL(EXPORT_PATH, bff.url), {
+        headers: { Cookie: auth, 'X-CSRF': '1' },
+    });
     expect(response.status).toBe(404);
     expect(response.headers.get('Content-Disposition')).toBeNull();
     expect(await response.json()).toMatchObject({ error: { code: 'NOT_FOUND' } });
