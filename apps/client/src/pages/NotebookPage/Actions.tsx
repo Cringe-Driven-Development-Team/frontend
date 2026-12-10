@@ -116,7 +116,9 @@ export function NotebookMenu({
     }, [open]);
 
     useLayoutEffect(() => {
-        if (notebookExport.phase === 'downloading') close(true);
+        if (notebookExport.phase !== 'downloading') return;
+        const menu = ref.current?.querySelector('[role="menu"]');
+        if (menu) close(menu.contains(document.activeElement));
     }, [notebookExport.phase]);
 
     useEffect(() => {

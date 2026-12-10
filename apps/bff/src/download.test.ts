@@ -22,9 +22,9 @@ const get = (headers: Record<string, string> = {}, init: RequestInit = {}) =>
 
 test('экспорт передаёт полномочия читателя и возвращает файл с серверным именем', async () => {
     const body = '{"nbformat":4,"nbformat_minor":5,"cells":[],"metadata":{}}';
-    const seen: Request[] = [];
+    const seen: { url: string; headers: Headers }[] = [];
     upstream.handle = (req) => {
-        seen.push(req);
+        seen.push({ url: req.url, headers: new Headers(req.headers) });
         return new Response(body, {
             headers: {
                 'Content-Type': 'application/x-ipynb+json',

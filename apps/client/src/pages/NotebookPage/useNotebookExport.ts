@@ -7,16 +7,61 @@ import { showToast } from '@stores/toast';
 type ExportPhase = 'idle' | 'saving' | 'downloading';
 
 function exportFilename(disposition: string, fallback: string): string {
-    const encoded = /;\s*filename\*=utf-8'[^']*'([^;\s]+)/i.exec(disposition)?.[1];
-    if (encoded) {
-        try {
-            return decodeURIComponent(encoded);
-        } catch {
-            // Если имя в filename* повреждено, читаем обычный filename.
+    let filename: string | undefined;
+    const parameters = /;\s*([^=;\s]+)\s*=\s*(?:"((?:[^"\\]|\\.)*)"|([^;"\s]+))/g;
+    for (const [, name, quoted, token] of disposition.matchAll(parameters)) {
+        if (name?.toLowerCase() === 'filename') {
+            filename ??= quoted?.replace(/\\(.)/g, '$1') ?? token;
+        }
+        if (name?.toLowerCase() === 'filename*' && token) {
+            const encoded = /^utf-8'[^']*'(.+)$/i.exec(token)?.[1];
+            if (!encoded) continue;
+            try {
+                return decodeURIComponent(encoded);
+            } catch {
+                // Если имя в filename* повреждено, читаем обычный filename.
+            }
         }
     }
-    const basic = /;\s*filename=(?:"((?:[^"\\]|\\.)*)"|([^;\s]+))/i.exec(disposition);
-    return basic?.[1]?.replace(/\\(.)/g, '$1') ?? basic?.[2] ?? fallback;
+    return filename ?? fallback;
+}
+
+/**
+ * Запрашивает файл после сохранения и возвращает его с именем для скачивания.
+ * @returns файл или undefined при отмене либо отказе сохранить изменения
+ */
+export async function requestNotebookExport(
+    notebookId: number,
+    readOnly: boolean,
+    signal: AbortSignal,
+    setPhase: (phase: ExportPhase) => void,
+) {
+    const notebook = useNotebookStore.getState();
+    const guard = sessionGuard();
+    if (
+        !readOnly &&
+        (notebook.structureBusy || (notebook.status !== 'idle' && notebook.status !== 'saved'))
+    ) {
+        setPhase('saving');
+        while (!signal.aborted) {
+            const saved = await flush();
+            if (signal.aborted || (!saved.ok && saved.reason !== 'edited')) return;
+            const current = useNotebookStore.getState();
+            if (current.error && current.failure !== notebook.failure) return;
+            if (saved.ok && Object.keys(current.drafts).length === 0) break;
+        }
+    }
+    if (signal.aborted) return;
+    guard();
+    setPhase('downloading');
+    const { blob, disposition } = await api('GET', '/api/notebooks/export', {
+        params: { query: { id: notebookId } },
+        init: { signal },
+    });
+    return {
+        blob,
+        filename: exportFilename(disposition, `${notebook.meta?.name ?? 'Блокнот'}.ipynb`),
+    };
 }
 
 /**
@@ -51,41 +96,22 @@ export function useNotebookExport(notebookId: number, readOnly: boolean) {
         if (!page || active.current === page || notebook.notebookId !== notebookId) return;
         const request = new AbortController();
         const signal = AbortSignal.any([page, request.signal]);
-        const guard = sessionGuard();
         const off = onSessionClosing(() => request.abort());
         active.current = page;
         clearError();
         try {
-            if (!readOnly && notebook.status !== 'idle' && notebook.status !== 'saved') {
-                setPhase('saving');
-                while (!signal.aborted) {
-                    const saved = await flush();
-                    if (signal.aborted) return;
-                    if (!saved.ok && saved.reason === 'edited') continue;
-                    if (!saved.ok) {
-                        if (!useNotebookStore.getState().error) {
-                            snackbar.current = showSnackbar('Не удалось сохранить изменения');
-                        }
-                        return;
-                    }
-                    if (Object.keys(useNotebookStore.getState().drafts).length === 0) break;
+            const file = await requestNotebookExport(notebookId, readOnly, signal, setPhase);
+            if (signal.aborted) return;
+            if (!file) {
+                if (!useNotebookStore.getState().error) {
+                    snackbar.current = showSnackbar('Не удалось сохранить изменения');
                 }
+                return;
             }
-            if (signal.aborted) return;
-            guard();
-            setPhase('downloading');
-            const { blob, disposition } = await api('GET', '/api/notebooks/export', {
-                params: { query: { id: notebookId } },
-                init: { signal },
-            });
-            if (signal.aborted) return;
             const link = document.createElement('a');
-            const url = URL.createObjectURL(blob);
+            const url = URL.createObjectURL(file.blob);
             link.href = url;
-            link.download = exportFilename(
-                disposition,
-                `${notebook.meta?.name ?? 'Блокнот'}.ipynb`,
-            );
+            link.download = file.filename;
             link.click();
             setTimeout(() => URL.revokeObjectURL(url), 30_000);
             showToast('Блокнот скачан');
