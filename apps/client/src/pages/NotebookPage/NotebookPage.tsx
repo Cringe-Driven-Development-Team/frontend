@@ -326,7 +326,7 @@ function NotebookView({ source }: { source: Source }) {
     const [focusTarget, setFocusTarget] = useState<{ id: string | undefined } | null>(null);
     /** Созданная в этой сессии ячейка: Markdown в ней сразу открывается для ввода */
     const [fresh, setFresh] = useState<string | undefined>(undefined);
-    /** На тач-устройстве нет поиска по блокноту: работает поиск браузера */
+    /** На тач-устройстве действия ячейки видны всегда, а не при наведении */
     const touch = useTouchDevice();
     const forcedColors = useForcedColors();
     const notebook = useNotebookStore();
@@ -475,10 +475,9 @@ function NotebookView({ source }: { source: Source }) {
     const status = ready && !readOnly ? saveStatus(notebook.status, runtime) : undefined;
     const hasCode = cells.some((cell) => cell.kind === 'code');
     /**
-     * Поиск — только на десктопе: на таче нет ни кнопки, ни Ctrl/Cmd+F, работает поиск браузера.
-     * То же в системных цветах: слой подсветки скрыт, совпадения не видно и к ним не прокрутить
+     * В системных цветах поиска нет: слой подсветки скрыт, совпадения не видно и к ним не прокрутить
      */
-    const searchEnabled = ready && !touch && !forcedColors;
+    const searchEnabled = ready && !forcedColors;
     const search = useNotebookSearch(cells, notebook.drafts, searchEnabled);
     /** Счётчик запросов фокуса в поле поиска: фокус переводится после отрисовки панели */
     const [searchFocus, setSearchFocus] = useState(0);
