@@ -557,7 +557,9 @@ function NotebookView({ source }: { source: Source }) {
         const viewport = window.visualViewport;
         if (!page || !viewport) return;
         const update = () => {
-            const inset = window.innerHeight - viewport.height - viewport.offsetTop;
+            // clientHeight без горизонтальной полосы прокрутки: на десктопе отступ остаётся 0
+            const inset =
+                document.documentElement.clientHeight - viewport.height - viewport.offsetTop;
             page.style.setProperty('--keyboard-inset', `${Math.max(0, inset)}px`);
         };
         update();
