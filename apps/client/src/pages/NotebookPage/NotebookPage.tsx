@@ -481,6 +481,8 @@ function NotebookView({ source }: { source: Source }) {
     const search = useNotebookSearch(cells, notebook.drafts, searchEnabled);
     /** Счётчик запросов фокуса в поле поиска: фокус переводится после отрисовки панели */
     const [searchFocus, setSearchFocus] = useState(0);
+    /** Временное поле, которое держит экранную клавиатуру, пока панель поиска не отрисована */
+    const keyboardProxyRef = useRef<HTMLInputElement | null>(null);
     useLayoutEffect(() => {
         if (searchFocus === 0) return;
         const input = document.getElementById(SEARCH_INPUT_ID);
@@ -488,12 +490,27 @@ function NotebookView({ source }: { source: Source }) {
             input.focus();
             input.select();
         }
+        keyboardProxyRef.current?.remove();
+        keyboardProxyRef.current = null;
     }, [searchFocus]);
     const { show: showSearch } = search;
     const openSearch = useCallback(() => {
+        // iOS открывает клавиатуру только при фокусе внутри касания, а панель рисуется позже,
+        // отдельной задачей: до её отрисовки фокус держит невидимое поле
+        if (touch && !document.getElementById(SEARCH_INPUT_ID) && !keyboardProxyRef.current) {
+            const proxy = document.createElement('input');
+            proxy.tabIndex = -1;
+            proxy.setAttribute('aria-hidden', 'true');
+            // 16 px — иначе iOS увеличивает страницу при фокусе
+            proxy.style.cssText =
+                'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px';
+            document.body.append(proxy);
+            proxy.focus();
+            keyboardProxyRef.current = proxy;
+        }
         showSearch();
         setSearchFocus((count) => count + 1);
-    }, [showSearch]);
+    }, [touch, showSearch]);
     useEffect(() => {
         if (!searchEnabled) return;
         const handleKey = (event: KeyboardEvent) => {
