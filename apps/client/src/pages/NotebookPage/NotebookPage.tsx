@@ -533,6 +533,25 @@ function NotebookView({ source }: { source: Source }) {
             page.style.removeProperty('--search-margin');
         };
     }, []);
+    // экранная клавиатура уменьшает только видимую область, не страницу: без поправки прокрутка
+    // к совпадению оставляет его под клавиатурой
+    useLayoutEffect(() => {
+        const page = pageRef.current;
+        const viewport = window.visualViewport;
+        if (!page || !viewport) return;
+        const update = () => {
+            const inset = window.innerHeight - viewport.height - viewport.offsetTop;
+            page.style.setProperty('--keyboard-inset', `${Math.max(0, inset)}px`);
+        };
+        update();
+        viewport.addEventListener('resize', update);
+        viewport.addEventListener('scroll', update);
+        return () => {
+            viewport.removeEventListener('resize', update);
+            viewport.removeEventListener('scroll', update);
+            page.style.removeProperty('--keyboard-inset');
+        };
+    }, []);
     const closeSearch = () => {
         // кнопка «Поиск» остаётся в шапке: фокус на неё до того, как исчезнет поле
         document.getElementById(SEARCH_BUTTON_ID)?.focus();
