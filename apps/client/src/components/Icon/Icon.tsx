@@ -3,6 +3,8 @@ import AlertIcon from '@assets/icons/alert.svg?react';
 import BanIcon from '@assets/icons/ban.svg?react';
 import BackIcon from '@assets/icons/back.svg?react';
 import CheckIcon from '@assets/icons/check.svg?react';
+import ChevronClosedIcon from '@assets/icons/chevron-closed.svg?react';
+import ChevronOpenIcon from '@assets/icons/chevron-open.svg?react';
 import CloseIcon from '@assets/icons/close.svg?react';
 import DotIcon from '@assets/icons/dot.svg?react';
 import DownloadIcon from '@assets/icons/download.svg?react';
@@ -11,6 +13,7 @@ import DownIcon from '@assets/icons/down.svg?react';
 import EyeIcon from '@assets/icons/eye.svg?react';
 import EyeSlashIcon from '@assets/icons/eye-slash.svg?react';
 import FileIcon from '@assets/icons/file.svg?react';
+import FileWideIcon from '@assets/icons/file-wide.svg?react';
 import HelpIcon from '@assets/icons/help.svg?react';
 import InfoIcon from '@assets/icons/info.svg?react';
 import LogoutIcon from '@assets/icons/logout.svg?react';
@@ -52,12 +55,16 @@ const ICONS = {
     spinner: SpinnerIcon,
     up: UpIcon,
     down: DownIcon,
+    chevronOpen: ChevronOpenIcon,
+    chevronClosed: ChevronClosedIcon,
     play: PlayIcon,
     stop: StopIcon,
     orbit: OrbitIcon,
     help: HelpIcon,
     square: SquareIcon,
     file: FileIcon,
+    /** Файл в дереве панели «Файлы»: в макете шире, чем `file` баннеров */
+    fileWide: FileWideIcon,
     folder: FolderIcon,
     download: DownloadIcon,
     upload: UploadIcon,

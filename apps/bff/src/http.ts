@@ -81,10 +81,15 @@ type Request<I> = I extends { from: 'query' }
         ? { body: { 'multipart/form-data': WireOf<I> } }
         : {};
 
-/** Успех: `undefined` — 204 без тела, иначе статус маршрута (200 или 201) с JSON, включая `null`. */
+/** Файл, который браузер получил из потокового ответа BFF. */
+export type DownloadedFile = { blob: Blob; disposition: string };
+
+/** Успех: 204 без тела, 200 с файлом или статус маршрута (200 или 201) с JSON, включая `null`. */
 type Responses<R, S extends 200 | 201> = [R] extends [undefined | void]
     ? { 204: undefined }
-    : Record<S, R>;
+    : R extends Response
+      ? { 200: DownloadedFile }
+      : Record<S, R>;
 
 /**
  * Операция общего клиента по маршруту: вход — wire-тип проверки, ответ — результат обработчика.
@@ -209,7 +214,7 @@ async function readInput(input: RouteInput, req: globalThis.Request): Promise<un
 
 /**
  * Обработка запроса маршрута: CSRF, сессия (одна на запрос), доступ, вход, обработчик. Успех —
- * 200 или 201 с JSON либо 204, ошибка — JSON `{ error }`. `Set-Cookie` сессии ставится по итоговому решению
+ * 200 с файлом, 200 или 201 с JSON либо 204, ошибка — JSON `{ error }`. `Set-Cookie` сессии ставится по итоговому решению
  * и при успехе, и при ошибке; `X-Request-ID` — тот же, что получил Go.
  * @param def маршрут из таблицы
  * @param req запрос как есть: тело ещё не прочитано
@@ -240,6 +245,11 @@ export async function serveRoute(def: Route, req: globalThis.Request): Promise<R
         logApiError(req, error);
         status = error.status;
         body = errorBody(error);
+    }
+    if (body instanceof Response) {
+        for (const [name, value] of body.headers) headers.set(name, value);
+        session?.setCookies(headers);
+        return new Response(body.body, { status: body.status, headers });
     }
     session?.setCookies(headers);
     if (status === 204) return new Response(null, { status, headers });

@@ -9,19 +9,24 @@ import { Modal } from '@components/Modal/Modal';
 import { renameMeta } from '@stores/notebook';
 import { stopRuntime, useRuntimeStore } from '@stores/runtime';
 import { showToast } from '@stores/toast';
-import { FilesIcon } from './files/FilesIcon';
 import styles from './Actions.module.css';
 
 /** Свойства {@link NotebookMenu}. */
 interface NotebookMenuProps {
+    /** Скачивание сохранённой версии доступно владельцу и читателю. */
+    notebookExport: {
+        phase: 'idle' | 'saving' | 'downloading';
+        running: boolean;
+        start: () => void;
+    };
     /** «Завершить окружение»: доступна, недоступна или идёт завершение */
     terminate: 'enabled' | 'disabled' | 'stopping';
     /** На узком экране «Поделиться» и «Файлы» находятся в меню. */
     onShare?: () => void;
     onFiles?: () => void;
-    onRename: () => void;
-    onTerminate: () => void;
-    onDelete: () => void;
+    onRename?: () => void;
+    onTerminate?: () => void;
+    onDelete?: () => void;
 }
 
 type Item = {
@@ -30,15 +35,17 @@ type Item = {
     label: string;
     disabled?: boolean;
     loading?: boolean;
+    hint?: string;
     danger?: boolean;
     onSelect: () => void;
 };
 
 /**
- * `⋯` «Действия с блокнотом» в шапке: поделиться, открыть файлы (узкий экран), переименовать, завершить окружение, удалить. Стрелки
+ * `⋯` «Действия с блокнотом» в шапке: скачивание и действия по правам пользователя. Стрелки
  * переводят фокус по пунктам, Escape закрывает меню и возвращает фокус на кнопку.
  */
 export function NotebookMenu({
+    notebookExport,
     terminate,
     onShare,
     onFiles,
@@ -49,6 +56,15 @@ export function NotebookMenu({
     const [open, setOpen] = useState(false);
     const ref = useRef<HTMLDivElement>(null);
     const items: Item[] = [
+        {
+            key: 'ipynb',
+            icon: 'download',
+            label: notebookExport.phase === 'saving' ? 'Сохраняем изменения…' : 'Скачать .ipynb',
+            disabled: notebookExport.phase !== 'idle',
+            loading: notebookExport.phase !== 'idle',
+            hint: notebookExport.running ? 'В файл попадут только готовые результаты' : undefined,
+            onSelect: notebookExport.start,
+        },
         ...(onShare
             ? [{ key: 'share', icon: 'share' as const, label: 'Поделиться', onSelect: onShare }]
             : []),
@@ -56,29 +72,34 @@ export function NotebookMenu({
             ? [
                   {
                       key: 'files',
-                      icon: <FilesIcon key="icon" name="folder" />,
+                      icon: <Icon key="icon" name="folder" />,
                       label: 'Файлы',
                       onSelect: onFiles,
                   },
               ]
             : []),
-        { key: 'rename', icon: 'pencil', label: 'Переименовать', onSelect: onRename },
-        {
+    ];
+    if (onRename)
+        items.push({ key: 'rename', icon: 'pencil', label: 'Переименовать', onSelect: onRename });
+    if (onTerminate) {
+        items.push({
             key: 'terminate',
             icon: 'power',
             label: terminate === 'stopping' ? 'Завершаем окружение…' : 'Завершить окружение',
             disabled: terminate !== 'enabled',
             loading: terminate === 'stopping',
             onSelect: onTerminate,
-        },
-        {
+        });
+    }
+    if (onDelete) {
+        items.push({
             key: 'delete',
             icon: 'trash',
             label: 'Удалить блокнот',
             danger: true,
             onSelect: onDelete,
-        },
-    ];
+        });
+    }
     const enabled = () =>
         [...(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])].filter(
             (item) => !(item as HTMLButtonElement).disabled,
@@ -89,8 +110,15 @@ export function NotebookMenu({
     };
 
     useLayoutEffect(() => {
-        if (open) enabled()[0]?.focus();
+        if (open)
+            (enabled()[0] ?? ref.current?.querySelector<HTMLElement>('[role="menu"]'))?.focus();
     }, [open]);
+
+    useLayoutEffect(() => {
+        if (notebookExport.phase !== 'downloading') return;
+        const menu = ref.current?.querySelector('[role="menu"]');
+        if (menu) close(menu.contains(document.activeElement));
+    }, [notebookExport.phase]);
 
     useEffect(() => {
         if (!open) return;
@@ -158,10 +186,15 @@ export function NotebookMenu({
                             role="menuitem"
                             className={clsx(styles.item, item.danger && styles.danger)}
                             disabled={item.disabled}
+                            aria-describedby={item.hint ? 'notebook-export-hint' : undefined}
                             aria-busy={item.loading ? 'true' : undefined}
                             onClick={() => {
                                 // фокус на ⋯ до открытия диалога: Modal вернёт его сюда при закрытии
-                                close(true);
+                                if (item.key !== 'ipynb') close(true);
+                                else
+                                    ref.current
+                                        ?.querySelector<HTMLElement>('[role="menu"]')
+                                        ?.focus();
                                 item.onSelect();
                             }}
                         >
@@ -174,6 +207,15 @@ export function NotebookMenu({
                             )}
                             <span key="label">{item.label}</span>
                         </button>,
+                        item.hint && (
+                            <p
+                                key={`${item.key}-hint`}
+                                id="notebook-export-hint"
+                                className={styles.hint}
+                            >
+                                {item.hint}
+                            </p>
+                        ),
                     ])}
                 </div>
             )}

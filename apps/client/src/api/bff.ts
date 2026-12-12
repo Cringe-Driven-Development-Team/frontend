@@ -2,7 +2,7 @@ import type { ApiErrorBody, BffPaths, ErrorCode, ValidationErrors } from '@cdd/b
 import { createClient, type HttpMethod, type OptionsArg } from '@cdd-team/http-client';
 import type { RuntimeSession } from '@cdd/schemas/types';
 import { runtimeSessionValue } from '@cdd/schemas/validate';
-import { isAbort } from '@stores/connection';
+import { isAbort, trackConnection } from '@stores/connection';
 import { browserTransport } from './transport';
 
 /** Путь API BFF. */
@@ -150,11 +150,19 @@ const isErrorBody = (data: unknown): data is ApiErrorBody => {
     );
 };
 
-/** Общий клиент по карте маршрутов BFF: путь, query, JSON и multipart собирает он. */
-const client = createClient<BffPaths>({ transport: browserTransport });
+const attachment = (headers: Headers): string | undefined => {
+    const value = headers.get('Content-Disposition');
+    return value && /^attachment\s*;/i.test(value) ? value : undefined;
+};
+
+/** Общий клиент по карте маршрутов BFF. Ошибки с телом JSON разбираются и для скачиваний. */
+const client = createClient<BffPaths>({
+    transport: browserTransport,
+    readAsBlob: (res) => res.status === 200 && attachment(res.headers) !== undefined,
+});
 
 /**
- * Один HTTP-запрос к BFF: успешный DTO или {@link BffError}. Успех — 200/201 с JSON или 204;
+ * Один HTTP-запрос к BFF: успешный DTO, файл или {@link BffError}. Успех — 200 с файлом, 200/201 с JSON или 204;
  * всё остальное, что не ошибка по протоколу, — `protocol`.
  * @param method HTTP-метод маршрута
  * @param path путь маршрута
@@ -169,12 +177,16 @@ async function send<P extends BffPath, M extends keyof BffPaths[P] & HttpMethod>
 ): Promise<Output<P, M>> {
     let res;
     try {
-        res = await client.request(method, path, ...options);
+        res = await trackConnection(() => client.request(method, path, ...options));
     } catch (error) {
         if (isAbort(error)) {
             throw new BffError('abort', 'Запрос отменён');
         }
         throw new BffError('network', 'BFF недоступен');
+    }
+    const disposition = attachment(res.headers);
+    if (res.status === 200 && res.data instanceof Blob && res.data.size > 0 && disposition) {
+        return { blob: res.data, disposition } as Output<P, M>;
     }
     const json = res.headers.get('Content-Type')?.startsWith('application/json') ?? false;
     // общий клиент отдаёт непарсящийся JSON строкой, пустое тело — undefined; ни того, ни другого

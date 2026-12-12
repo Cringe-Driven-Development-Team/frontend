@@ -40,5 +40,8 @@
         "bun": ">=1.4.0",
         "node": ">=22.19.0"
     },
-    "packageManager": "bun@1.4.4"
+    "packageManager": "bun@1.4.4",
+    "patchedDependencies": {
+        "@cdd-team/http-client@0.1.1": "patches/@cdd-team%2Fhttp-client@0.1.1.patch"
+    }
 }

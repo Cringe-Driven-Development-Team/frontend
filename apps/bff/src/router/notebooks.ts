@@ -9,6 +9,7 @@ import {
     renameNotebookInput,
 } from '@cdd/schemas/validate';
 
+import { exportNotebook } from '../download.ts';
 import { ApiError } from '../errors.ts';
 import { route } from '../http.ts';
 import { loadNotebook } from '../notebook.ts';
@@ -30,6 +31,15 @@ export const notebooks = [
         noStore: true,
         input: { from: 'query', validate: getNotebookInput },
         handle: ({ go }, input) => loadNotebook(go, input.id),
+    }),
+    route({
+        method: 'GET',
+        path: '/api/notebooks/export',
+        access: 'authed',
+        noStore: true,
+        idleTimeout: 60,
+        input: { from: 'query', validate: getNotebookInput },
+        handle: ({ session, signal }, { id }) => exportNotebook(session, id, signal),
     }),
     route({
         method: 'POST',

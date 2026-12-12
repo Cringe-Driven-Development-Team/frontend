@@ -12,17 +12,18 @@ const identity = createClient<IdentityPaths>({
         createGoFetch(env.IDENTITY_API_URL, env.BFF_KEY, env.identityTls),
     ),
 });
-const fetchWorkspace = createGoFetch(env.WORKSPACE_API_URL, env.BFF_KEY, env.workspaceTls);
-const workspace = createClient<WorkspacePaths>({
-    // импорт ждёт Workspace дольше общего таймаута; таймаут, заданный вызовом, не теряется
-    transport: observeUpstream<[timeoutMs?: number | null]>('workspace', (path, init, timeoutMs) =>
-        fetchWorkspace(
+const requestWorkspace = createGoFetch(env.WORKSPACE_API_URL, env.BFF_KEY, env.workspaceTls);
+// импорт ждёт Workspace дольше общего таймаута; таймаут, заданный вызовом, не теряется
+const fetchWorkspace = observeUpstream<[timeoutMs?: number | null]>(
+    'workspace',
+    (path, init, timeoutMs) =>
+        requestWorkspace(
             path,
             init,
             timeoutMs === undefined && path === '/notebooks/import' ? 120_000 : timeoutMs,
         ),
-    ),
-});
+);
+const workspace = createClient<WorkspacePaths>({ transport: fetchWorkspace });
 const onlineconf = createClient<OnlineConfPaths>({
     transport: observeUpstream(
         'onlineconf',
@@ -55,6 +56,10 @@ export const identityRequest: typeof identity.request = (...args) =>
 /** Вызов Workspace с общей обработкой ошибок транспорта. */
 export const workspaceRequest: typeof workspace.request = (...args) =>
     workspace.request(...args).catch(handleError);
+
+/** Вызов Workspace с ответом потоком и общей обработкой ошибок транспорта. */
+export const workspaceFetch: typeof fetchWorkspace = (...args) =>
+    fetchWorkspace(...args).catch(handleError);
 
 /** Вызов OnlineConf с общей обработкой ошибок транспорта. */
 export const onlineconfRequest: typeof onlineconf.request = (...args) =>

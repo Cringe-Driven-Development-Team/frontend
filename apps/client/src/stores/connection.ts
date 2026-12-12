@@ -28,19 +28,14 @@ export function isAbort(error: unknown): boolean {
 }
 
 /**
- * `fetch`, который следит за соединением: любой полученный целиком HTTP-ответ, в том числе ошибка,
- * означает, что BFF доступен, а отказ запроса или обрыв тела — что ответа получить не удалось.
+ * Учитывает результат получения и чтения HTTP-ответа при определении доступности BFF.
+ * @param request запрос вместе с чтением тела
  */
-export async function fetchTracked(
-    input: RequestInfo | URL,
-    init?: RequestInit,
-): Promise<Response> {
+export async function trackConnection<T>(request: () => Promise<T>): Promise<T> {
     try {
-        const response = await fetch(input, init);
-        // тело тоже может оборваться: BFF доступен, только когда ответ получен целиком
-        await response.clone().arrayBuffer();
+        const result = await request();
         confirmConnection();
-        return response;
+        return result;
     } catch (error) {
         // отмена запроса — не потеря соединения
         if (!isAbort(error)) setLost(true);
@@ -52,6 +47,9 @@ export async function fetchTracked(
 export function watchConnection(): void {
     window.addEventListener('offline', () => setLost(true));
     window.addEventListener('online', () => {
-        fetchTracked('/robots.txt', { cache: 'no-store' }).catch(() => undefined);
+        trackConnection(async () => {
+            const response = await fetch('/robots.txt', { cache: 'no-store' });
+            await response.arrayBuffer();
+        }).catch(() => undefined);
     });
 }

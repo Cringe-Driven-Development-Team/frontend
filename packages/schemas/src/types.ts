@@ -671,6 +671,15 @@ export type WorkspacePaths = {
             >;
         };
     };
+    '/notebooks/{id}/export': {
+        GET: {
+            params: { path: Id };
+            responses: { 200: Blob } & Errors<
+                400 | 401 | 403 | 404 | 413 | 429 | 500 | 503 | 504,
+                Error
+            >;
+        };
+    };
     '/notebooks/{id}/sharing': {
         GET: {
             params: { path: Id };
