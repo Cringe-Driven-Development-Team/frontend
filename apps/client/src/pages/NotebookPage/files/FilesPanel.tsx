@@ -12,13 +12,13 @@ import { onSessionClosing } from '@api/bff';
 import type { WorkspaceEntry, WorkspaceQuota } from '@cdd/schemas/types';
 import { MAX_FILE_BYTES } from '@cdd/schemas/validate';
 import { Button } from '@components/Button/Button';
+import { Icon } from '@components/Icon/Icon';
 import { IconButton } from '@components/IconButton/IconButton';
 import { Modal } from '@components/Modal/Modal';
 import { startRuntime, useRuntimeStore } from '@stores/runtime';
 import { useNarrow } from '@utils/media';
 import { fileErrorCode, fileErrorText, formatFileSize, workspaceFiles } from './api';
 import { useCatalog, type FilesCatalog } from './catalog';
-import { FilesIcon } from './FilesIcon';
 import { TransferRows, useTransfers, type Transfers } from './Transfers';
 import styles from './Files.module.css';
 
@@ -95,7 +95,7 @@ function Panel({
                     </h2>
                     <IconButton
                         key="close"
-                        icon={<FilesIcon name="close" />}
+                        icon={'close'}
                         className={styles.close}
                         label="Закрыть панель файлов"
                         onClick={onClose}
@@ -148,7 +148,7 @@ function Dropzone({
     if (oversized && !dragging) {
         return (
             <div className={clsx(styles.drop, styles.rejected)}>
-                <FilesIcon key="icon" name="alert" />
+                <Icon key="icon" name="alert" size={24} />
                 <div key="error" role="alert">
                     <strong key="title">Файл слишком большой</strong>
                     <p key="size">
@@ -174,7 +174,7 @@ function Dropzone({
             disabled={!onChoose}
             onClick={onChoose}
         >
-            <FilesIcon key="icon" name="upload" />
+            <Icon key="icon" name="upload" size={24} />
             <span key="label" className={styles.dropTitle}>
                 {dragging ? 'Отпустите, чтобы загрузить файлы' : 'Перетащите файлы'}
                 {!dragging && <span key="second">или выберите на компьютере</span>}
@@ -283,18 +283,18 @@ function FileTree({ tree, directory }: { tree: TreeProps; directory: string }) {
                                         onClick={() => tree.toggle(entry)}
                                         onDrop={(event: DragEvent) => tree.drop(event, entry.path)}
                                     >
-                                        <FilesIcon
+                                        <Icon
                                             key="chevron"
                                             name={expanded ? 'chevronOpen' : 'chevronClosed'}
                                         />
-                                        <FilesIcon key="icon" name="folder" />
+                                        <Icon key="icon" name="folder" />
                                         <span key="name" className={styles.name}>
                                             {entry.name}
                                         </span>
                                     </button>
                                 ) : (
                                     <span key="label" className={styles.fileLabel}>
-                                        <FilesIcon key="icon" name={folder ? 'folder' : 'file'} />
+                                        <Icon key="icon" name={folder ? 'folder' : 'fileWide'} />
                                         <span key="name" className={styles.name} title={entry.name}>
                                             {entry.name}
                                         </span>
@@ -319,7 +319,7 @@ function FileTree({ tree, directory }: { tree: TreeProps; directory: string }) {
                                         <IconButton
                                             key="delete"
                                             className={styles.rowButton}
-                                            icon={<FilesIcon name="trash" />}
+                                            icon={'trash'}
                                             label={`Удалить ${entry.name}`}
                                             disabled={transfers.pending || tree.deleting}
                                             onClick={() => tree.erase(entry)}

@@ -9,7 +9,6 @@ import { Modal } from '@components/Modal/Modal';
 import { renameMeta } from '@stores/notebook';
 import { stopRuntime, useRuntimeStore } from '@stores/runtime';
 import { showToast } from '@stores/toast';
-import { FilesIcon } from './files/FilesIcon';
 import styles from './Actions.module.css';
 
 /** Свойства {@link NotebookMenu}. */
@@ -73,7 +72,7 @@ export function NotebookMenu({
             ? [
                   {
                       key: 'files',
-                      icon: <FilesIcon key="icon" name="folder" />,
+                      icon: <Icon key="icon" name="folder" />,
                       label: 'Файлы',
                       onSelect: onFiles,
                   },

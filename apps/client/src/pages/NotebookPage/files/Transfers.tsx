@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from '@cdd-team/react';
 import type { WorkspaceEntry, WorkspaceEvent } from '@cdd/schemas/types';
 import { MAX_FILE_BYTES } from '@cdd/schemas/validate';
 import { showSnackbar } from '@stores/snackbar';
+import { Icon } from '@components/Icon/Icon';
 import { IconButton } from '@components/IconButton/IconButton';
 import { Button } from '@components/Button/Button';
 import { Input } from '@components/Input/Input';
@@ -15,7 +16,6 @@ import {
     uploadWorkspaceFile,
     type WorkspaceFiles,
 } from './api';
-import { FilesIcon } from './FilesIcon';
 import styles from './Files.module.css';
 
 type Upload = {
@@ -366,7 +366,7 @@ function TransferRow({
     return (
         <li className={styles.transfer}>
             <div key="row" className={styles.entry}>
-                <FilesIcon key="icon" name="file" />
+                <Icon key="icon" name="fileWide" />
                 <span key="name" className={styles.name} title={name}>
                     {name}
                 </span>
@@ -382,7 +382,7 @@ function TransferRow({
                 )}
                 <div key="controls" className={styles.entryActions}>
                     <IconButton
-                        icon={<FilesIcon name="close" />}
+                        icon={'close'}
                         label={error ? `Убрать ${name}` : `Отменить передачу ${name}`}
                         onClick={onCancel}
                         className={styles.rowButton}
