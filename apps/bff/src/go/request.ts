@@ -14,8 +14,13 @@ const identity = createClient<IdentityPaths>({
 });
 const fetchWorkspace = createGoFetch(env.WORKSPACE_API_URL, env.BFF_KEY, env.workspaceTls);
 const workspace = createClient<WorkspacePaths>({
-    transport: observeUpstream('workspace', (path, init) =>
-        fetchWorkspace(path, init, path === '/notebooks/import' ? 120_000 : undefined),
+    // импорт ждёт Workspace дольше общего таймаута; таймаут, заданный вызовом, не теряется
+    transport: observeUpstream<[timeoutMs?: number | null]>('workspace', (path, init, timeoutMs) =>
+        fetchWorkspace(
+            path,
+            init,
+            timeoutMs === undefined && path === '/notebooks/import' ? 120_000 : timeoutMs,
+        ),
     ),
 });
 const onlineconf = createClient<OnlineConfPaths>({
