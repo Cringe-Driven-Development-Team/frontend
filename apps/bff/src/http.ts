@@ -81,7 +81,7 @@ type Request<I> = I extends { from: 'query' }
         ? { body: { 'multipart/form-data': WireOf<I> } }
         : {};
 
-/** Успех: `undefined` — 204 без тела, иначе 200 с JSON, включая `null`. */
+/** Успех: `undefined` — 204 без тела, иначе статус маршрута (200 или 201) с JSON, включая `null`. */
 type Responses<R, S extends 200 | 201> = [R] extends [undefined | void]
     ? { 204: undefined }
     : Record<S, R>;

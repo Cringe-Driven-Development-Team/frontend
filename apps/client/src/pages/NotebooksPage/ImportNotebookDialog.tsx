@@ -52,12 +52,21 @@ const formatSize = (bytes: number): string =>
           ? `${Math.round(bytes / 1024)} КиБ`
           : `${bytes} Б`;
 
-function importFailure(error: unknown, nbformat: number | undefined): Failure {
+/** Лимит ячеек импорта в Workspace: 413 не различает его с лимитами объёма содержимого. */
+const MAX_IMPORT_CELLS = 1000;
+
+function importFailure(
+    error: unknown,
+    { cells, nbformat }: { cells: number; nbformat: number | undefined },
+): Failure {
     if (isBffError(error)) {
         if (error.code === 'PAYLOAD_TOO_LARGE') {
             return {
                 kind: 'replace',
-                message: 'Объём загрузки превышает лимит. Выберите файл до 128 МиБ',
+                message:
+                    cells > MAX_IMPORT_CELLS
+                        ? `В блокноте ${plural(cells, 'ячейка', 'ячейки', 'ячеек')}. Workspace импортирует не больше ${MAX_IMPORT_CELLS}`
+                        : 'Блокнот превышает лимиты импорта Workspace: слишком большое содержимое ячеек',
             };
         }
         if (error.code === 'BAD_REQUEST') {
@@ -170,7 +179,7 @@ export function ImportNotebookDialog({
             setPending(false);
             if (isBffError(error) && error.code === 'UNAUTHORIZED') return;
             if (error instanceof BffError && error.kind === 'session_changed') return;
-            setFailure(importFailure(error, selection.nbformat));
+            setFailure(importFailure(error, selection));
         }
     }
 

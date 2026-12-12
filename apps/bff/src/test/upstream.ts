@@ -1,7 +1,6 @@
 // Единое окружение всех BFF-тестов. Импортируется первым, до env.ts.
 import { once } from 'node:events';
 import type { App } from '../app.ts';
-import { createHttpServer } from '../server.ts';
 
 /** Обработчик запросов, пришедших в «Go»; каждый тест ставит свой. */
 export const upstream: { handle: (req: Request) => Response | Promise<Response> } = {
@@ -28,6 +27,8 @@ process.env.BFF_KEY = 'test-key';
  * @param app обработчик BFF
  */
 export async function listenTestApp(app: App) {
+    // server.ts через errors.ts загружает env.ts: импорт после настройки окружения выше
+    const { createHttpServer } = await import('../server.ts');
     const server = createHttpServer(app, ORIGIN);
     await once(server.listen(0, '127.0.0.1'), 'listening');
     const address = server.address();
