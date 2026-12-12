@@ -839,7 +839,9 @@ export function flush(cellIds?: string[]): Promise<FlushResult> {
             const state = get();
             if (started !== generation) return finish({ ok: false, reason: 'error' });
             if (state.conflict.phase !== 'none') return finish({ ok: false, reason: 'conflict' });
-            if (paused()) return finish({ ok: false, reason: 'error' });
+            if (paused() || (state.error && state.failure !== start.failure)) {
+                return finish({ ok: false, reason: 'error' });
+            }
             const busy = active === generation || queue.length > 0 || pending !== null;
             if (!busy && targets.every((id) => state.drafts[id] === undefined)) {
                 finish({ ok: true });

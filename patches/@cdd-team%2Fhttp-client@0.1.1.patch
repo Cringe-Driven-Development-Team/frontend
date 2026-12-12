@@ -1,0 +1,33 @@
+diff --git a/dist/index.d.mts b/dist/index.d.mts
+index 236b55c3d0f1051db631483005e11f61b0c99dd1..c59b567246b28dcf82d72718c12dec6e88632d0c 100644
+--- a/dist/index.d.mts
++++ b/dist/index.d.mts
+@@ -77,6 +77,8 @@ export interface Client<P extends Paths> {
+  */
+ export declare function createClient<P extends Paths>(config: {
+   transport: Transport;
++  /** Chooses Blob decoding for a response. Other responses use JSON/text decoding. */
++  readAsBlob?: (response: Response) => boolean;
+ }): Client<P>;
+ //#endregion
+ export {};
+diff --git a/dist/index.mjs b/dist/index.mjs
+index 115b26dbcc2fae62fd65b80139a040fae6907c82..fe6c67a370eec7bd7f95483eeaf510364624eb94 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -67,11 +67,13 @@ function createClient(config) {
+ 			headers,
+ 			body: payload
+ 		});
+-		const text = method === "HEAD" || res.status === 204 ? "" : await res.text();
++		const data = method === "HEAD" || res.status === 204
++			? void 0
++			: config.readAsBlob?.(res) ? await res.blob() : parse(await res.text());
+ 		return {
+ 			status: res.status,
+ 			headers: res.headers,
+-			data: parse(text)
++			data
+ 		};
+ 	};
+ 	return { request };

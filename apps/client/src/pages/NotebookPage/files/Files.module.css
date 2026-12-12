@@ -163,10 +163,10 @@
     border-radius: 8px;
     font: var(--font-body);
 
-    & > img,
-    & .directory > img,
-    & .fileLabel > img {
-        flex: none;
+    & > svg,
+    & .directory > svg,
+    & .fileLabel > svg {
+        color: var(--color-text-secondary);
     }
 
     &:hover,
@@ -292,6 +292,10 @@
     text-align: center;
     color: var(--color-text-primary);
     font: var(--font-body-accent);
+
+    &:not(.rejected) > svg {
+        color: var(--color-primary-text);
+    }
 
     &:where(button) {
         cursor: pointer;

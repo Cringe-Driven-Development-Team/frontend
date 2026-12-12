@@ -12,12 +12,11 @@ const identity = createClient<IdentityPaths>({
         createGoFetch(env.IDENTITY_API_URL, env.BFF_KEY, env.identityTls),
     ),
 });
-const workspace = createClient<WorkspacePaths>({
-    transport: observeUpstream(
-        'workspace',
-        createGoFetch(env.WORKSPACE_API_URL, env.BFF_KEY, env.workspaceTls),
-    ),
-});
+const fetchWorkspace = observeUpstream(
+    'workspace',
+    createGoFetch(env.WORKSPACE_API_URL, env.BFF_KEY, env.workspaceTls),
+);
+const workspace = createClient<WorkspacePaths>({ transport: fetchWorkspace });
 const onlineconf = createClient<OnlineConfPaths>({
     transport: observeUpstream(
         'onlineconf',
@@ -50,6 +49,10 @@ export const identityRequest: typeof identity.request = (...args) =>
 /** Вызов Workspace с общей обработкой ошибок транспорта. */
 export const workspaceRequest: typeof workspace.request = (...args) =>
     workspace.request(...args).catch(handleError);
+
+/** Вызов Workspace с ответом потоком и общей обработкой ошибок транспорта. */
+export const workspaceFetch: typeof fetchWorkspace = (...args) =>
+    fetchWorkspace(...args).catch(handleError);
 
 /** Вызов OnlineConf с общей обработкой ошибок транспорта. */
 export const onlineconfRequest: typeof onlineconf.request = (...args) =>

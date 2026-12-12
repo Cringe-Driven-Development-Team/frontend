@@ -1,6 +1,7 @@
 import { errorBody, ApiError, toApiError } from './errors.ts';
 import { GoError } from './go/errors.ts';
 import { filesFetch, filesJson } from './go/files.ts';
+import { workspaceFetch } from './go/request.ts';
 import { workspaceDoneResponse } from './go/responses.ts';
 import { logApiError, type Server } from './log.ts';
 import { createSession, type Session } from './session/session.ts';
@@ -15,12 +16,52 @@ const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const PASSED = [
     'Content-Type',
     'Content-Disposition',
+    'Content-Digest',
     'Content-Range',
     'Content-Length',
     'Accept-Ranges',
     'ETag',
     'X-Content-Type-Options',
 ];
+
+function downloadResponse(res: Response, headers: Headers): Response {
+    for (const name of PASSED) {
+        const value = res.headers.get(name);
+        if (value) headers.set(name, value);
+    }
+    return new Response(res.body, { status: res.status, headers });
+}
+
+/**
+ * Поток сохранённого снимка Workspace с серверным именем файла.
+ * @param session сессия запроса
+ * @param id блокнот
+ * @param signal отмена запроса при отключении клиента
+ */
+export async function exportNotebook(
+    session: Session,
+    id: number,
+    signal: AbortSignal,
+): Promise<Response> {
+    const res = await session.call(({ headers: auth }) => {
+        const headers = new Headers(auth);
+        headers.set('Accept-Encoding', 'identity');
+        return workspaceFetch(`/notebooks/${id}/export`, { method: 'GET', headers, signal }, null);
+    });
+    if (res.status !== 200) {
+        await filesJson(res, workspaceDoneResponse);
+        throw new GoError('unexpected', 'Экспорт блокнота: ответ Go не по контракту');
+    }
+    if (
+        !res.body ||
+        !res.headers.get('Content-Disposition') ||
+        res.headers.get('Content-Type') !== 'application/x-ipynb+json'
+    ) {
+        await res.body?.cancel();
+        throw new GoError('unexpected', 'Экспорт блокнота: Go не вернул файл');
+    }
+    return downloadResponse(res, new Headers({ 'Cache-Control': 'private, no-store' }));
+}
 
 /**
  * Скачивание файла окружения штатным загрузчиком браузера. `X-CSRF` он поставить не может: чужой
@@ -73,11 +114,7 @@ export async function downloadFile(
             await filesJson(res, workspaceDoneResponse);
             throw new GoError('unexpected', 'Скачивание: ответ Go не по контракту');
         }
-        for (const name of PASSED) {
-            const value = res.headers.get(name);
-            if (value) headers.set(name, value);
-        }
-        return new Response(res.body, { status: res.status, headers });
+        return downloadResponse(res, headers);
     } catch (e) {
         const error = toApiError(e);
         logApiError(req, error);
