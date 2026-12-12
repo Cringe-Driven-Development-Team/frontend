@@ -182,6 +182,12 @@ export interface Notebook {
     cell_comments_count: Record<string, number>;
 }
 
+/** Новый блокнот и число raw-ячеек, пропущенных при импорте. */
+export interface ImportNotebookResponse {
+    notebook: Notebook;
+    skipped_raw_cells: number;
+}
+
 /** Блокнот в списке. */
 export interface NotebookSummary {
     id: number;
@@ -613,6 +619,15 @@ export type IdentityPaths = {
 
 /** Карта операций Workspace. */
 export type WorkspacePaths = {
+    '/notebooks/import': {
+        POST: {
+            body: { 'multipart/form-data': { name: string; file: File } };
+            responses: { 201: ImportNotebookResponse } & Errors<
+                400 | 401 | 403 | 413 | 415 | 429 | 500 | 503 | 504,
+                Error
+            >;
+        };
+    };
     '/notebooks/{id}/clone': {
         POST: {
             params: { path: Id };

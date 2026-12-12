@@ -37,11 +37,14 @@ export interface Route<
     A extends Access = Access,
     I extends RouteInput | undefined = RouteInput | undefined,
     R = unknown,
+    S extends 200 | 201 = 200 | 201,
 > {
     method: M;
     path: P;
     access: A;
     input?: I;
+    /** Статус ответа с телом, по умолчанию 200. */
+    successStatus?: S;
     /** `Cache-Control: no-store` на любой ответ, включая ошибку */
     noStore?: true;
     /** Сколько секунд соединение может молчать, пока ждём ответа; иначе умолчание Bun (10 с) */
@@ -62,9 +65,10 @@ export const route = <
     // строкой общий клиент отдаёт непарсящийся JSON: голую строку маршрут не возвращает
     R extends object | null | undefined | void,
     const I extends RouteInput | undefined = undefined,
+    const S extends 200 | 201 = 200,
 >(
-    def: Route<M, P, A, I, R>,
-): Route<M, P, A, I, R> => def;
+    def: Route<M, P, A, I, R, S>,
+): Route<M, P, A, I, R, S> => def;
 
 /** Параметры и тело операции общего клиента по источнику входа. */
 type Request<I> = I extends { from: 'query' }
@@ -80,19 +84,19 @@ type Request<I> = I extends { from: 'query' }
 /** Файл, который браузер получил из потокового ответа BFF. */
 export type DownloadedFile = { blob: Blob; disposition: string };
 
-/** Успех: 204 без тела, 200 с файлом или 200 с JSON. */
-type Responses<R> = [R] extends [undefined | void]
+/** Успех: 204 без тела, 200 с файлом или статус маршрута (200 или 201) с JSON, включая `null`. */
+type Responses<R, S extends 200 | 201> = [R] extends [undefined | void]
     ? { 204: undefined }
     : R extends Response
       ? { 200: DownloadedFile }
-      : { 200: R };
+      : Record<S, R>;
 
 /**
  * Операция общего клиента по маршруту: вход — wire-тип проверки, ответ — результат обработчика.
  */
 export type OperationOf<T> =
-    T extends Route<'GET' | 'POST', string, Access, infer I>
-        ? Request<I> & { responses: Responses<Awaited<ReturnType<T['handle']>>> }
+    T extends Route<'GET' | 'POST', string, Access, infer I, unknown, infer S>
+        ? Request<I> & { responses: Responses<Awaited<ReturnType<T['handle']>>, S> }
         : never;
 
 /** Карта операций для общего клиента по таблице маршрутов. */
@@ -210,7 +214,7 @@ async function readInput(input: RouteInput, req: globalThis.Request): Promise<un
 
 /**
  * Обработка запроса маршрута: CSRF, сессия (одна на запрос), доступ, вход, обработчик. Успех —
- * 200 с JSON или файлом либо 204, ошибка — JSON `{ error }`. `Set-Cookie` сессии ставится по итоговому решению
+ * 200 с файлом, 200 или 201 с JSON либо 204, ошибка — JSON `{ error }`. `Set-Cookie` сессии ставится по итоговому решению
  * и при успехе, и при ошибке; `X-Request-ID` — тот же, что получил Go.
  * @param def маршрут из таблицы
  * @param req запрос как есть: тело ещё не прочитано
@@ -222,7 +226,7 @@ export async function serveRoute(def: Route, req: globalThis.Request): Promise<R
     // и на отказах: сохранённый 404 пережил бы выдачу доступа
     if (def.noStore) headers.set('Cache-Control', 'no-store');
     let session: Session | undefined;
-    let status = 200;
+    let status: number = def.successStatus ?? 200;
     let body: unknown;
     try {
         checkCsrf(req);

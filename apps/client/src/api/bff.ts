@@ -14,7 +14,7 @@ type OperationOf<
     M extends keyof BffPaths[P] = keyof BffPaths[P],
 > = BffPaths[P][M];
 
-/** Успешный ответ маршрута: тело 200 или `undefined` для 204. */
+/** Успешный ответ маршрута: тело 200/201 или `undefined` для 204. */
 export type Output<P extends BffPath, M extends keyof BffPaths[P] = keyof BffPaths[P]> =
     OperationOf<P, M> extends { responses: infer R } ? R[keyof R] : never;
 
@@ -162,7 +162,7 @@ const client = createClient<BffPaths>({
 });
 
 /**
- * Один HTTP-запрос к BFF: успешный DTO, файл или {@link BffError}. Успех — 200 с JSON/файлом или 204;
+ * Один HTTP-запрос к BFF: успешный DTO, файл или {@link BffError}. Успех — 200 с файлом, 200/201 с JSON или 204;
  * всё остальное, что не ошибка по протоколу, — `protocol`.
  * @param method HTTP-метод маршрута
  * @param path путь маршрута
@@ -192,8 +192,10 @@ async function send<P extends BffPath, M extends keyof BffPaths[P] & HttpMethod>
     // общий клиент отдаёт непарсящийся JSON строкой, пустое тело — undefined; ни того, ни другого
     // маршрут BFF с 200 не возвращает (JSON null — допустимое значение)
     const parsed = json && res.data !== undefined && typeof res.data !== 'string';
-    // тело 200 — тип ответа маршрута из BffPaths, его форму гарантирует BFF
-    if (res.status === 204 || (res.status === 200 && parsed)) return res.data as Output<P, M>;
+    // Тело успешного ответа — тип маршрута из BffPaths, его форму гарантирует BFF.
+    if (res.status === 204 || ((res.status === 200 || res.status === 201) && parsed)) {
+        return res.data as Output<P, M>;
+    }
     if (res.status >= 400 && parsed && isErrorBody(res.data)) {
         const { message, ...details } = res.data.error;
         throw new BffError('http', message, { status: res.status, ...details });

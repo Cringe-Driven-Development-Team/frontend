@@ -33,6 +33,7 @@ import type {
     AuthResponse,
     Comment,
     CommentPage,
+    ImportNotebookResponse,
     Notebook,
     NotebookCellChange,
     NotebookContent,
@@ -151,24 +152,29 @@ export const notebookListResponse: Validator<NotebookListPage> = validator(
     }),
 );
 
-/** Блокнот: получение, создание и переименование. */
-export const notebookResponse: Validator<Notebook> = validator(
-    object({
-        id: int({ min: 1 }),
-        name: string(),
-        cells: array(cell),
-        created_at: datetime,
-        updated_at: datetime,
-        access: object({
-            is_owner: boolean,
-            can_edit: boolean,
-            can_manage_sharing: boolean,
-            can_comment: boolean,
-            can_clone: boolean,
-        }),
-        comments_count: int({ min: 0 }),
-        cell_comments_count: recordOf(int({ min: 1 })),
+const notebook = object({
+    id: int({ min: 1 }),
+    name: string(),
+    cells: array(cell),
+    created_at: datetime,
+    updated_at: datetime,
+    access: object({
+        is_owner: boolean,
+        can_edit: boolean,
+        can_manage_sharing: boolean,
+        can_comment: boolean,
+        can_clone: boolean,
     }),
+    comments_count: int({ min: 0 }),
+    cell_comments_count: recordOf(int({ min: 1 })),
+});
+
+/** Блокнот: получение, создание и переименование. */
+export const notebookResponse: Validator<Notebook> = validator(notebook);
+
+/** Результат импорта с числом пропущенных raw-ячеек. */
+export const importNotebookResponse: Validator<ImportNotebookResponse> = validator(
+    object({ notebook, skipped_raw_cells: int({ min: 0 }) }),
 );
 
 /** Читатели блокнота с ролями. */

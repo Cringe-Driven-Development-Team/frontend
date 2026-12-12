@@ -1,8 +1,10 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { NOTEBOOK_IMPORT_BODY_BYTES } from '@cdd/schemas/validate';
 
 import type { App } from './app.ts';
+import { ApiError, errorBody } from './errors.ts';
 
 /** Лимит тела совпадает с прежним значением Bun.serve по умолчанию. */
 const MAX_BODY_BYTES = 128 * 1024 * 1024;
@@ -18,20 +20,27 @@ async function respond(app: App, origin: string, incoming: IncomingMessage, out:
     for (let i = 0; i < incoming.rawHeaders.length; i += 2) {
         headers.append(incoming.rawHeaders[i]!, incoming.rawHeaders[i + 1]!);
     }
-    let tooLarge = Number(headers.get('Content-Length')) > MAX_BODY_BYTES;
+    const target = incoming.url ?? '/';
+    const query = target.indexOf('?');
+    const pathname = query === -1 ? target : target.slice(0, query);
+    const isImport = incoming.method === 'POST' && pathname === '/api/notebooks/import';
+    const maxBodyBytes = isImport ? NOTEBOOK_IMPORT_BODY_BYTES : MAX_BODY_BYTES;
+    let tooLarge = Number(headers.get('Content-Length')) > maxBodyBytes;
     const payloadTooLarge = () =>
-        new Response('Payload Too Large', {
-            status: 413,
-            headers: { 'Content-Type': 'text/plain' },
-        });
+        isImport
+            ? Response.json(errorBody(new ApiError(413, 'Тело запроса слишком большое')), {
+                  status: 413,
+              })
+            : new Response('Payload Too Large', {
+                  status: 413,
+                  headers: { 'Content-Type': 'text/plain' },
+              });
     let response: Response;
     if (tooLarge) {
         response = payloadTooLarge();
     } else {
         const url = new URL(origin);
-        const target = incoming.url ?? '/';
-        const query = target.indexOf('?');
-        url.pathname = query === -1 ? target : target.slice(0, query);
+        url.pathname = pathname;
         url.search = query === -1 ? '' : target.slice(query);
         const method = incoming.method ?? 'GET';
         let bytes = 0;
@@ -41,7 +50,7 @@ async function respond(app: App, origin: string, incoming: IncomingMessage, out:
                       new TransformStream<Uint8Array, Uint8Array>({
                           transform(chunk, controller) {
                               bytes += chunk.byteLength;
-                              if (bytes > MAX_BODY_BYTES) {
+                              if (bytes > maxBodyBytes) {
                                   tooLarge = true;
                                   controller.error(new Error('Payload Too Large'));
                               } else controller.enqueue(chunk);

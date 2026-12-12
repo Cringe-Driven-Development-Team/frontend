@@ -65,6 +65,16 @@
     gap: 12px;
 }
 
+.listActions {
+    display: flex;
+    gap: 12px;
+}
+
+.emptyActions {
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
 @media (max-width: 860px) {
     .page {
         padding: 12px 16px 32px;
@@ -76,7 +86,8 @@
 }
 
 @media (max-width: 640px) {
-    .create {
+    .listActions {
+        flex-direction: column;
         width: 100%;
     }
 }

@@ -9,6 +9,7 @@ import type {
     Credentials,
     DisableTwoFactorRequest,
     EditNotebookCellRequest,
+    ImportNotebookResponse,
     ListNotebooksParams,
     LoginRequest,
     MoveNotebookCellRequest,
@@ -44,7 +45,8 @@ import type {
 } from '@cdd/schemas/types';
 
 import type { Session } from '../session/session.ts';
-import { unwrap } from './errors.ts';
+import { ApiError } from '../errors.ts';
+import { GoError, unwrap } from './errors.ts';
 import {
     acceptedResponse,
     activeRuntimeSessionResponse,
@@ -54,6 +56,7 @@ import {
     commentResponse,
     contentChangeResponse,
     interruptResponse,
+    importNotebookResponse,
     notebookContentResponse,
     notebookListResponse,
     notebookResponse,
@@ -108,6 +111,7 @@ export type Go = {
     getNotebook(id: number): Promise<Notebook>;
     getNotebookContent(id: number): Promise<NotebookContent>;
     createNotebook(body: CreateNotebookRequest): Promise<Notebook>;
+    importNotebook(name: string, file: File, signal: AbortSignal): Promise<ImportNotebookResponse>;
     addCell(id: number, hash: string, body: AddNotebookCellRequest): Promise<NotebookCellChange>;
     editCell(
         id: number,
@@ -268,6 +272,29 @@ export function createGo(session: Session): Go {
                 [201],
                 notebookResponse,
             ),
+        importNotebook: async (name, file, signal) => {
+            try {
+                return unwrap(
+                    await call((init) =>
+                        workspaceRequest('POST', '/notebooks/import', {
+                            contentType: 'multipart/form-data',
+                            body: { name, file },
+                            init: { ...init, signal },
+                        }),
+                    ),
+                    [201],
+                    importNotebookResponse,
+                );
+            } catch (error) {
+                if (error instanceof GoError && (error.kind !== 'http' || error.status === 504)) {
+                    throw new ApiError(502, 'Не удалось подтвердить импорт блокнота', {
+                        appCode: 'notebook_import_unknown',
+                        cause: error,
+                    });
+                }
+                throw error;
+            }
+        },
         addCell: async (id, hash, body) =>
             unwrap(
                 await call((init) =>
