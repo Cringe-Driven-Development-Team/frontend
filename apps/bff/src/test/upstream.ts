@@ -29,16 +29,16 @@ process.env.BFF_KEY = 'test-key';
 export async function listenTestApp(app: App) {
     // server.ts через errors.ts загружает env.ts: импорт после настройки окружения выше
     const { createHttpServer } = await import('../server.ts');
-    const server = createHttpServer(app, ORIGIN);
-    await once(server.listen(0, '127.0.0.1'), 'listening');
-    const address = server.address();
+    const http = createHttpServer(app, ORIGIN);
+    await once(http.listen(0, '127.0.0.1'), 'listening');
+    const address = http.address();
     if (!address || typeof address === 'string') throw new Error('BFF не получил TCP-адрес');
     return {
         port: address.port,
         url: new URL(`http://127.0.0.1:${address.port}`),
         stop() {
-            server.close();
-            server.closeAllConnections();
+            http.close();
+            http.closeAllConnections();
         },
     };
 }
