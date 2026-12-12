@@ -39,7 +39,7 @@ export function SearchBar({
     onPrev,
     onClose,
 }: SearchBarProps) {
-    /** Панель: Esc закрывает её из поля и с её кнопок */
+    /** Панель: Esc закрывает её из поля и с её кнопок, нажатие кнопки не уводит фокус из поля */
     const barRef = useRef<HTMLElement>(null);
     useEffect(() => {
         const bar = barRef.current;
@@ -49,8 +49,16 @@ export function SearchBar({
             event.preventDefault();
             onClose();
         };
+        // кнопки панели не забирают фокус у поля: на таче клавиатура не мигает и не прячется
+        const keepFocus = (event: MouseEvent) => {
+            if ((event.target as Element).closest('button')) event.preventDefault();
+        };
         bar.addEventListener('keydown', handleKey);
-        return () => bar.removeEventListener('keydown', handleKey);
+        bar.addEventListener('mousedown', keepFocus);
+        return () => {
+            bar.removeEventListener('keydown', handleKey);
+            bar.removeEventListener('mousedown', keepFocus);
+        };
     }, [onClose]);
     /** После нажатия кнопки панели ввод продолжается в поле */
     const focusInput = (): void => document.getElementById(inputId)?.focus();
