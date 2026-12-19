@@ -18,6 +18,7 @@ export default defineConfig(({ mode }) => {
         base: sha && cdnUrl ? `${cdnUrl}/releases/${sha}/` : '/',
         build: {
             outDir: 'dist',
+            sourcemap: 'hidden',
             rollupOptions: {
                 input: { index: 'index.html', sw: 'sw/sw.ts' },
                 output: {
