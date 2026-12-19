@@ -53,7 +53,7 @@ const formatSize = (bytes: number): string =>
           : `${bytes} Б`;
 
 /** Лимит ячеек импорта в Workspace: 413 не различает его с лимитами объёма содержимого. */
-const MAX_IMPORT_CELLS = 1000;
+const MAX_IMPORT_CELLS = 100;
 
 function importFailure(
     error: unknown,
@@ -66,7 +66,7 @@ function importFailure(
                 message:
                     cells > MAX_IMPORT_CELLS
                         ? `В блокноте ${plural(cells, 'ячейка', 'ячейки', 'ячеек')}. Workspace импортирует не больше ${MAX_IMPORT_CELLS}`
-                        : 'Блокнот превышает лимиты импорта Workspace: слишком большое содержимое ячеек',
+                        : 'Исходник каждой ячейки должен быть не больше 1 МиБ, а весь блокнот — не больше 128 МиБ',
             };
         }
         if (error.code === 'BAD_REQUEST') {
