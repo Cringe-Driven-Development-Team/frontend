@@ -673,7 +673,7 @@ export type WorkspacePaths = {
     };
     '/notebooks/{id}/export': {
         GET: {
-            params: { path: Id };
+            params: { path: Id; query?: { format?: 'ipynb' | 'pdf' } };
             responses: { 200: Blob } & Errors<
                 400 | 401 | 403 | 404 | 413 | 429 | 500 | 503 | 504,
                 Error

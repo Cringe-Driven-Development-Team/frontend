@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from '@cdd-team/react';
+import type { NotebookExportFormat } from '@cdd/schemas/validate';
 import { clsx } from '@cdd-team/clsx';
 import { isBffError, api } from '@api/bff';
 import { Button } from '@components/Button/Button';
@@ -15,9 +16,9 @@ import styles from './Actions.module.css';
 interface NotebookMenuProps {
     /** Скачивание сохранённой версии доступно владельцу и читателю. */
     notebookExport: {
-        phase: 'idle' | 'saving' | 'downloading';
+        phases: Partial<Record<NotebookExportFormat, 'idle' | 'saving' | 'downloading'>>;
         running: boolean;
-        start: () => void;
+        start: (format: NotebookExportFormat) => void;
     };
     /** «Завершить окружение»: доступна, недоступна или идёт завершение */
     terminate: 'enabled' | 'disabled' | 'stopping';
@@ -55,16 +56,24 @@ export function NotebookMenu({
 }: NotebookMenuProps) {
     const [open, setOpen] = useState(false);
     const ref = useRef<HTMLDivElement>(null);
-    const items: Item[] = [
-        {
-            key: 'ipynb',
+    const saving = Object.values(notebookExport.phases).includes('saving');
+    const exportItems = (['ipynb', 'pdf'] as const).map((format): Item => {
+        const phase = notebookExport.phases[format] ?? 'idle';
+        let label = format === 'pdf' ? 'Скачать PDF' : 'Скачать .ipynb';
+        if (phase === 'saving') label = 'Сохраняем изменения…';
+        if (format === 'pdf' && phase === 'downloading') label = 'Готовим PDF…';
+        return {
+            key: format,
             icon: 'download',
-            label: notebookExport.phase === 'saving' ? 'Сохраняем изменения…' : 'Скачать .ipynb',
-            disabled: notebookExport.phase !== 'idle',
-            loading: notebookExport.phase !== 'idle',
+            label,
+            disabled: saving || phase !== 'idle',
+            loading: phase !== 'idle',
             hint: notebookExport.running ? 'В файл попадут только готовые результаты' : undefined,
-            onSelect: notebookExport.start,
-        },
+            onSelect: () => notebookExport.start(format),
+        };
+    });
+    const items: Item[] = [
+        ...exportItems,
         ...(onShare
             ? [{ key: 'share', icon: 'share' as const, label: 'Поделиться', onSelect: onShare }]
             : []),
@@ -115,10 +124,10 @@ export function NotebookMenu({
     }, [open]);
 
     useLayoutEffect(() => {
-        if (notebookExport.phase !== 'downloading') return;
+        if (notebookExport.phases.ipynb !== 'downloading') return;
         const menu = ref.current?.querySelector('[role="menu"]');
         if (menu) close(menu.contains(document.activeElement));
-    }, [notebookExport.phase]);
+    }, [notebookExport.phases.ipynb]);
 
     useEffect(() => {
         if (!open) return;
@@ -186,11 +195,13 @@ export function NotebookMenu({
                             role="menuitem"
                             className={clsx(styles.item, item.danger && styles.danger)}
                             disabled={item.disabled}
-                            aria-describedby={item.hint ? 'notebook-export-hint' : undefined}
+                            aria-describedby={
+                                item.hint ? `notebook-export-hint-${item.key}` : undefined
+                            }
                             aria-busy={item.loading ? 'true' : undefined}
                             onClick={() => {
                                 // фокус на ⋯ до открытия диалога: Modal вернёт его сюда при закрытии
-                                if (item.key !== 'ipynb') close(true);
+                                if (item.key !== 'ipynb' && item.key !== 'pdf') close(true);
                                 else
                                     ref.current
                                         ?.querySelector<HTMLElement>('[role="menu"]')
@@ -210,7 +221,7 @@ export function NotebookMenu({
                         item.hint && (
                             <p
                                 key={`${item.key}-hint`}
-                                id="notebook-export-hint"
+                                id={`notebook-export-hint-${item.key}`}
                                 className={styles.hint}
                             >
                                 {item.hint}

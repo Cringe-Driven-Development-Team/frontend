@@ -408,6 +408,14 @@ export const listNotebooksInput = validator(
 /** Query блокнота по ID. */
 export const getNotebookInput = validator(query({ id: intParam({ min: 1 }) }));
 
+/** Формат сохранённого снимка Workspace. */
+export type NotebookExportFormat = 'ipynb' | 'pdf';
+
+/** ID и формат скачиваемого блокнота. */
+export const exportNotebookInput = validator(
+    query({ id: intParam({ min: 1 }), format: optional(oneOf(['ipynb', 'pdf'])) }),
+);
+
 /** Создание блокнота. */
 export const createNotebookInput = validator(object({ name: notebookName }));
 

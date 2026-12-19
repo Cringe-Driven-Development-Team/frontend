@@ -1,4 +1,5 @@
 import { api, onSessionClosing, sessionGuard } from '@api/bff';
+import type { NotebookExportFormat } from '@cdd/schemas/validate';
 import { useLayoutEffect, useRef, useState } from '@cdd-team/react';
 import { flush, useNotebookStore } from '@stores/notebook';
 import { hideSnackbar, showSnackbar } from '@stores/snackbar';
@@ -34,7 +35,8 @@ export async function requestNotebookExport(
     notebookId: number,
     readOnly: boolean,
     signal: AbortSignal,
-    setPhase: (phase: ExportPhase) => void,
+    setPhase: (phase: Exclude<ExportPhase, 'idle'>) => void,
+    format: NotebookExportFormat = 'ipynb',
 ) {
     const notebook = useNotebookStore.getState();
     const guard = sessionGuard();
@@ -55,12 +57,12 @@ export async function requestNotebookExport(
     guard();
     setPhase('downloading');
     const { blob, disposition } = await api('GET', '/api/notebooks/export', {
-        params: { query: { id: notebookId } },
+        params: { query: { id: notebookId, format } },
         init: { signal },
     });
     return {
         blob,
-        filename: exportFilename(disposition, `${notebook.meta?.name ?? 'Блокнот'}.ipynb`),
+        filename: exportFilename(disposition, `${notebook.meta?.name ?? 'Блокнот'}.${format}`),
     };
 }
 
@@ -70,9 +72,10 @@ export async function requestNotebookExport(
  * @param readOnly режим без локальных правок
  */
 export function useNotebookExport(notebookId: number, readOnly: boolean) {
-    const [phase, setPhase] = useState<ExportPhase>('idle');
+    const [phases, setPhases] = useState<Partial<Record<NotebookExportFormat, ExportPhase>>>({});
     const lifetime = useRef<AbortSignal | null>(null);
-    const active = useRef<AbortSignal | null>(null);
+    const active = useRef<Partial<Record<NotebookExportFormat, AbortSignal>>>({});
+    const saving = useRef<AbortSignal | null>(null);
     const snackbar = useRef<number | undefined>(undefined);
     const clearError = () => {
         if (snackbar.current !== undefined) hideSnackbar(snackbar.current);
@@ -82,7 +85,7 @@ export function useNotebookExport(notebookId: number, readOnly: boolean) {
     useLayoutEffect(() => {
         const page = new AbortController();
         lifetime.current = page.signal;
-        setPhase('idle');
+        setPhases({});
         return () => {
             page.abort();
             lifetime.current = null;
@@ -90,17 +93,39 @@ export function useNotebookExport(notebookId: number, readOnly: boolean) {
         };
     }, [notebookId, readOnly]);
 
-    async function start() {
+    async function start(format: NotebookExportFormat) {
         const page = lifetime.current;
         const notebook = useNotebookStore.getState();
-        if (!page || active.current === page || notebook.notebookId !== notebookId) return;
+        if (
+            !page ||
+            saving.current === page ||
+            active.current[format] === page ||
+            notebook.notebookId !== notebookId
+        )
+            return;
         const request = new AbortController();
         const signal = AbortSignal.any([page, request.signal]);
         const off = onSessionClosing(() => request.abort());
-        active.current = page;
+        active.current[format] = page;
         clearError();
+        let isSaving = false;
         try {
-            const file = await requestNotebookExport(notebookId, readOnly, signal, setPhase);
+            const file = await requestNotebookExport(
+                notebookId,
+                readOnly,
+                signal,
+                (phase) => {
+                    if (phase === 'saving') {
+                        saving.current = page;
+                        isSaving = true;
+                    } else if (isSaving && saving.current === page) {
+                        saving.current = null;
+                        isSaving = false;
+                    }
+                    setPhases((current) => ({ ...current, [format]: phase }));
+                },
+                format,
+            );
             if (signal.aborted) return;
             if (!file) {
                 if (!useNotebookStore.getState().error) {
@@ -119,15 +144,18 @@ export function useNotebookExport(notebookId: number, readOnly: boolean) {
             if (!signal.aborted) {
                 snackbar.current = showSnackbar('Не удалось скачать блокнот', {
                     label: 'Повторить',
-                    onClick: () => void start(),
+                    onClick: () => void start(format),
                 });
             }
         } finally {
             off();
-            if (active.current === page) active.current = null;
-            if (!page.aborted) setPhase('idle');
+            if (active.current[format] === page) {
+                if (isSaving && saving.current === page) saving.current = null;
+                delete active.current[format];
+            }
+            if (!page.aborted) setPhases((current) => ({ ...current, [format]: 'idle' }));
         }
     }
 
-    return { phase, start };
+    return { phases, start };
 }

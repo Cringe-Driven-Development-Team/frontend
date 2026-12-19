@@ -55,3 +55,28 @@ test.each([
         fetch.mockRestore();
     }
 });
+
+test('скачивает PDF с именем Workspace', async () => {
+    const fetch = spyOn(globalThis, 'fetch').mockResolvedValue(
+        new Response('%PDF-1.7', {
+            headers: {
+                'Content-Type': 'application/pdf',
+                'Content-Disposition': "attachment; filename*=UTF-8''%D0%94.pdf",
+            },
+        }),
+    );
+    try {
+        const file = await requestNotebookExport(
+            42,
+            true,
+            new AbortController().signal,
+            () => {},
+            'pdf',
+        );
+        expect(fetch.mock.calls[0]?.[0]).toBe('/api/notebooks/export?id=42&format=pdf');
+        expect(file?.filename).toBe('Д.pdf');
+        expect(await file?.blob.text()).toBe('%PDF-1.7');
+    } finally {
+        fetch.mockRestore();
+    }
+});

@@ -1,3 +1,5 @@
+import type { NotebookExportFormat } from '@cdd/schemas/validate';
+
 import { errorBody, ApiError, toApiError } from './errors.ts';
 import { GoError } from './go/errors.ts';
 import { filesFetch, filesJson } from './go/files.ts';
@@ -36,26 +38,33 @@ function downloadResponse(res: Response, headers: Headers): Response {
  * Поток сохранённого снимка Workspace с серверным именем файла.
  * @param session сессия запроса
  * @param id блокнот
+ * @param format формат снимка
  * @param signal отмена запроса при отключении клиента
  */
 export async function exportNotebook(
     session: Session,
     id: number,
+    format: NotebookExportFormat,
     signal: AbortSignal,
 ): Promise<Response> {
     const res = await session.call(({ headers: auth }) => {
         const headers = new Headers(auth);
         headers.set('Accept-Encoding', 'identity');
-        return workspaceFetch(`/notebooks/${id}/export`, { method: 'GET', headers, signal }, null);
+        return workspaceFetch(
+            `/notebooks/${id}/export?format=${format}`,
+            { method: 'GET', headers, signal },
+            null,
+        );
     });
     if (res.status !== 200) {
         await filesJson(res, workspaceDoneResponse);
         throw new GoError('unexpected', 'Экспорт блокнота: ответ Go не по контракту');
     }
+    const contentType = format === 'pdf' ? 'application/pdf' : 'application/x-ipynb+json';
     if (
         !res.body ||
         !res.headers.get('Content-Disposition') ||
-        res.headers.get('Content-Type') !== 'application/x-ipynb+json'
+        res.headers.get('Content-Type') !== contentType
     ) {
         await res.body?.cancel();
         throw new GoError('unexpected', 'Экспорт блокнота: Go не вернул файл');
