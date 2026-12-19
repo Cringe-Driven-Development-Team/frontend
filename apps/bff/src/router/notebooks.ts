@@ -1,6 +1,7 @@
 import {
     createNotebookInput,
     deleteNotebookInput,
+    exportNotebookInput,
     getNotebookInput,
     importNotebookInput,
     listNotebooksInput,
@@ -38,8 +39,9 @@ export const notebooks = [
         access: 'authed',
         noStore: true,
         idleTimeout: 60,
-        input: { from: 'query', validate: getNotebookInput },
-        handle: ({ session, signal }, { id }) => exportNotebook(session, id, signal),
+        input: { from: 'query', validate: exportNotebookInput },
+        handle: ({ session, signal }, { id, format = 'ipynb' }) =>
+            exportNotebook(session, id, format, signal),
     }),
     route({
         method: 'POST',

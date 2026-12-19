@@ -20,20 +20,24 @@ afterAll(() => bff.stop());
 const get = (headers: Record<string, string> = {}, init: RequestInit = {}) =>
     fetch(new URL(PATH, bff.url), { ...init, headers: { Cookie: auth, ...headers } });
 
-test('экспорт передаёт полномочия читателя и возвращает файл с серверным именем', async () => {
-    const body = '{"nbformat":4,"nbformat_minor":5,"cells":[],"metadata":{}}';
+test.each([
+    { format: 'ipynb', type: 'application/x-ipynb+json', body: '{"nbformat":4}' },
+    { format: 'pdf', type: 'application/pdf', body: '%PDF-1.7' },
+])('экспорт $format передаёт полномочия и серверное имя файла', async ({ format, type, body }) => {
+    const disposition = EXPORT_DISPOSITION.replace(/ipynb$/, format);
     const seen: { url: string; headers: Headers }[] = [];
     upstream.handle = (req) => {
         seen.push({ url: req.url, headers: new Headers(req.headers) });
         return new Response(body, {
             headers: {
-                'Content-Type': 'application/x-ipynb+json',
-                'Content-Disposition': EXPORT_DISPOSITION,
+                'Content-Type': type,
+                'Content-Disposition': disposition,
                 'Content-Length': String(body.length),
             },
         });
     };
     const url = new URL(EXPORT_PATH, bff.url);
+    if (format === 'pdf') url.searchParams.set('format', format);
     expect((await fetch(url, { headers: { 'X-CSRF': '1' } })).status).toBe(401);
     expect(
         (await fetch(url, { headers: { Cookie: auth, 'Sec-Fetch-Site': 'cross-site' } })).status,
@@ -43,11 +47,12 @@ test('экспорт передаёт полномочия читателя и �
     });
     expect(seen).toHaveLength(1);
     expect(new URL(seen[0]!.url).pathname).toBe('/api/v1/notebooks/42/export');
+    expect(new URL(seen[0]!.url).searchParams.get('format')).toBe(format);
     expect(seen[0]!.headers.get('Authorization')).toBe('Bearer access-token');
     expect(seen[0]!.headers.get('X-BFF-Key')).toBe('test-key');
     expect(response.status).toBe(200);
-    expect(response.headers.get('Content-Disposition')).toBe(EXPORT_DISPOSITION);
-    expect(response.headers.get('Content-Type')).toBe('application/x-ipynb+json');
+    expect(response.headers.get('Content-Disposition')).toBe(disposition);
+    expect(response.headers.get('Content-Type')).toBe(type);
     expect(response.headers.get('Content-Length')).toBe(String(body.length));
     expect(await response.text()).toBe(body);
 });
