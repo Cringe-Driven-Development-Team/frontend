@@ -580,7 +580,7 @@ export function Cell({
                 {tooLarge && (
                     <p key="error" className={styles.error} role="alert">
                         <Icon key="icon" name="alert" />
-                        Превышен размер ячейки — максимум 64 КиБ
+                        Превышен размер ячейки — максимум 1 МиБ
                     </p>
                 )}
                 {below && (

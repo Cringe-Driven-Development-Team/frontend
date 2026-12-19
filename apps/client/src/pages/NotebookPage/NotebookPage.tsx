@@ -129,7 +129,7 @@ const RUNTIME_ERRORS: Record<RuntimeError, string> = {
     queue_full: 'Очередь исполнения переполнена — повторите позже',
     unavailable: 'Окружение сейчас недоступно',
     conflict: 'Код ячейки изменился — проверьте его и запустите снова',
-    too_large: 'Превышен размер ячейки — максимум 64 КиБ',
+    too_large: 'Превышен размер ячейки — максимум 1 МиБ',
     failed: 'Не удалось выполнить команду окружения',
     stopFailed: 'Не удалось остановить выполнение',
     interruptFailed: 'Не удалось остановить выполнение',
@@ -175,7 +175,7 @@ const handlePaste = (event: ClipboardEvent): void => {
     if (part) document.execCommand('insertText', false, part);
     // уведомление без действия: прячется само
     showSnackbar(
-        'Вставлена только часть текста: в ячейке максимум 64 КиБ',
+        'Вставлена только часть текста: в ячейке максимум 1 МиБ',
         undefined,
         PASTE_NOTICE_MS,
     );

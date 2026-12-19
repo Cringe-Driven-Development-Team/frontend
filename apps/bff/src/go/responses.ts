@@ -427,7 +427,7 @@ export const onlineConfScopeResponse: Validator<OnlineConfValues> = validator(
 /** Вычисленные ограничения блокнота для пользователя сессии. */
 export const onlineConfMeResponse: Validator<OnlineConfNotebookSettings> = validator(
     object({
-        notebook_max_cells: int({ min: 1, max: 1000 }),
+        notebook_max_cells: int({ min: 1, max: 100 }),
         notebook_run_all: boolean,
     }),
 );
