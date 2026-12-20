@@ -89,12 +89,6 @@
 }
 
 .range,
-.wide {
-    @media (max-width: 860px) {
-        display: none;
-    }
-}
-
 .plan {
     display: flex;
     flex-direction: column;
@@ -159,13 +153,19 @@
     font: var(--font-caption);
     color: var(--color-text-secondary);
     white-space: nowrap;
-}
 
-.narrow {
-    display: none;
+    &.wide {
+        @media (max-width: 860px) {
+            display: none;
+        }
+    }
 
-    @media (max-width: 860px) {
-        display: flex;
+    &.narrow {
+        display: none;
+
+        @media (max-width: 860px) {
+            display: flex;
+        }
     }
 }
 

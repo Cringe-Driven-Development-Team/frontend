@@ -4,6 +4,7 @@ import { api } from '@api/bff';
 import { sessionActive, useRuntimeStore } from '@stores/runtime';
 import { useSessionStore } from '@stores/session';
 import type { RuntimeSession } from '@cdd/schemas/types';
+import { quotaSignal } from './status';
 
 /** Прочитанная квота: остаток на момент `at` (мс) и дата обновления периода. */
 export type Quota = { remaining: number; at: number; renew: string };
@@ -22,7 +23,9 @@ export function remainingAt(quota: Quota, counting: boolean, now: number): numbe
 
 /**
  * Квота исполнения открытого блокнота. Читается при открытии, когда своё окружение стало
- * учитываться, когда оно завершилось и при возврате на вкладку. Ошибка чтения — `null`:
+ * учитываться, когда оно завершилось, когда сервер сообщил об исчерпании и при возврате на
+ * вкладку. Прочитанная до сообщения об исчерпании квота сбрасывается: баннер верит серверу,
+ * пока новое чтение не покажет остаток. Ошибка чтения — `null`:
  * предупреждения нет, запуск решает сервер. Отсчёт между чтениями — {@link useRemaining}.
  * @param notebookId открытый для правки блокнот; без него квота не читается
  */
@@ -33,6 +36,7 @@ export function useQuota(notebookId: number | undefined): Quota | null {
     );
     const counting = counts(own);
     const ended = !sessionActive(own);
+    const exhausted = useRuntimeStore(quotaSignal);
     const [state, setState] = useState<{ id: number | undefined; quota: Quota | null } | null>(
         null,
     );
@@ -40,6 +44,7 @@ export function useQuota(notebookId: number | undefined): Quota | null {
 
     useEffect(() => {
         if (notebookId === undefined || !user) return;
+        if (exhausted) setState(null);
         const controller = new AbortController();
         const apply = (quota: Quota | null) => {
             if (!controller.signal.aborted) setState({ id: notebookId, quota });
@@ -54,7 +59,7 @@ export function useQuota(notebookId: number | undefined): Quota | null {
             () => apply(null),
         );
         return () => controller.abort();
-    }, [notebookId, user, counting, ended, attempt]);
+    }, [notebookId, user, counting, ended, exhausted, attempt]);
 
     useEffect(() => {
         const reread = () => {

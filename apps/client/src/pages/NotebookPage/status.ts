@@ -106,6 +106,18 @@ export type BannerKind =
     | 'notStarted';
 
 /**
+ * Сервер сообщил об исчерпании квоты: отказ запуска 409 или остановка своей сессии по квоте.
+ * @param runtime состояние стора окружения
+ */
+export function quotaSignal(runtime: Runtime): boolean {
+    const session = own(runtime);
+    return (
+        (runtime.startFailed && runtime.error === 'quota_exhausted') ||
+        (session?.state === 'STOPPED' && session.reason === QUOTA_REASON)
+    );
+}
+
+/**
  * Баннер окружения: нет связи, занято другим блокнотом, ошибка очистки, часы закончились, все
  * окружения заняты, ошибка запуска, завершено по простою, осталось 10 минут, не запущено. Живая
  * своя сессия без проблем — без баннера: её видно по статусу в шапке.
@@ -120,16 +132,17 @@ export function bannerKind(runtime: Runtime, remaining: number | null): BannerKi
     if (sessionActive(session) && session?.cleanup_error) return 'cleanup';
     // слот уже свободен, но очистка не подтверждена: «Завершаем…» в шапке, не «не запущено»
     if (cleaning(session)) return null;
+    // свежий положительный остаток — период обновился, прежний отказ уже не про сейчас
+    const renewed = remaining !== null && remaining > 0;
     if (
-        (runtime.startFailed && runtime.error === 'quota_exhausted') ||
-        (session?.state === 'STOPPED' && session.reason === QUOTA_REASON) ||
+        (quotaSignal(runtime) && !renewed) ||
         // локальный отсчёт может дойти до нуля раньше сервера: работающее окружение — «10 минут»
         (remaining === 0 && !sessionActive(session))
     ) {
         return 'quotaExhausted';
     }
     // ошибка нового запуска важнее причины прежней FAILED-сессии в сторе
-    if (runtime.startFailed) return 'startFailed';
+    if (runtime.startFailed && runtime.error !== 'quota_exhausted') return 'startFailed';
     if (session?.state === 'FAILED') {
         return session.reason === CAPACITY_REASON ? 'capacityExceeded' : 'startFailed';
     }

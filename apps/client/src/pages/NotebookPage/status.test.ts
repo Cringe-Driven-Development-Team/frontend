@@ -63,3 +63,12 @@ test('квота не прочитана — у работающего окру�
 test('потеря связи важнее предупреждения о квоте', () => {
     expect(bannerKind(runtime({ session: session(), linkLost: true }), 300)).toBe('linkLost');
 });
+
+test('свежий положительный остаток отменяет прежний отказ и остановку по квоте', () => {
+    const stopped = session({ state: 'STOPPED', stage: 'stopped', reason: 'quota_exhausted' });
+    expect(bannerKind(runtime({ startFailed: true, error: 'quota_exhausted' }), 3600)).toBe(
+        'notStarted',
+    );
+    expect(bannerKind(runtime({ session: stopped }), 3600)).toBe('notStarted');
+    expect(bannerKind(runtime({ session: stopped }), 0)).toBe('quotaExhausted');
+});
