@@ -167,6 +167,9 @@ const DATETIME =
 /** Дата и время ISO 8601 со смещением. */
 export const datetime = string({ pattern: DATETIME });
 
+/** Дата ISO 8601 без времени: `YYYY-MM-DD`. */
+export const date = string({ pattern: /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/ });
+
 /**
  * Абсолютный URL, который разбирает `URL`.
  * @param value проверяемое значение
@@ -548,6 +551,11 @@ export const executeAllInput = validator(
         },
         'strict',
     ),
+);
+
+/** Query страницы истории сессий окружения: курсор из `next_cursor`, размер страницы — серверный. */
+export const billingSessionsInput = validator(
+    query({ cursor: optional(string({ min: 1, max: 1024 })) }),
 );
 
 /** Команда окружению по ID сессии. */
