@@ -19,6 +19,7 @@ import {
     useRuntimeStore,
 } from '@stores/runtime';
 import { FILES_BUTTON_ID, FILES_PANEL_ID } from './files/FilesPanel';
+import { useRemaining, type Quota } from './quota';
 import { SEARCH_BUTTON_ID, SEARCH_PANEL_ID } from './search';
 import {
     bannerKind,
@@ -279,8 +280,8 @@ function bannerAction(kind: BannerKind, runtime: Runtime): BannerAction | undefi
 /** Свойства {@link RuntimeBanner}. */
 interface RuntimeBannerProps {
     className?: string;
-    /** Остаток квоты исполнения и дата обновления; `null` — не прочитан */
-    quota: { remaining: number; renew: string } | null;
+    /** Квота исполнения из `useQuota`; `null` — не прочитана */
+    quota: Quota | null;
 }
 
 /**
@@ -292,7 +293,11 @@ export function RuntimeBanner({ className, quota }: RuntimeBannerProps) {
     const runtime = useRuntimeStore();
     const navigate = useNavigate();
     const [confirm, setConfirm] = useState(false);
-    const kind = bannerKind(runtime, quota?.remaining ?? null);
+    const remaining = useRemaining(
+        quota,
+        runtime.session?.notebook_id === runtime.notebookId ? runtime.session : null,
+    );
+    const kind = bannerKind(runtime, remaining);
     if (!kind) return null;
     const shown =
         kind === 'quotaExhausted' && quota

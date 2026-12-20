@@ -3,6 +3,7 @@ import { useEffect, useState } from '@cdd-team/react';
 import { api } from '@api/bff';
 import { sessionActive, useRuntimeStore } from '@stores/runtime';
 import { useSessionStore } from '@stores/session';
+import type { RuntimeSession } from '@cdd/schemas/types';
 
 /** Прочитанная квота: остаток на момент `at` (мс) и дата обновления периода. */
 export type Quota = { remaining: number; at: number; renew: string };
@@ -20,27 +21,22 @@ export function remainingAt(quota: Quota, counting: boolean, now: number): numbe
 }
 
 /**
- * Остаток квоты исполнения в открытом блокноте. Читается при открытии, когда своё окружение
- * стало учитываться, когда оно завершилось и при возврате на вкладку; между чтениями считается
- * локально. Ошибка чтения — `null`: предупреждения нет, запуск решает сервер.
+ * Квота исполнения открытого блокнота. Читается при открытии, когда своё окружение стало
+ * учитываться, когда оно завершилось и при возврате на вкладку. Ошибка чтения — `null`:
+ * предупреждения нет, запуск решает сервер. Отсчёт между чтениями — {@link useRemaining}.
  * @param notebookId открытый для правки блокнот; без него квота не читается
- * @returns остаток в секундах и дата обновления или `null`
  */
-export function useQuota(
-    notebookId: number | undefined,
-): { remaining: number; renew: string } | null {
+export function useQuota(notebookId: number | undefined): Quota | null {
     const user = useSessionStore((state) => state.user);
     const own = useRuntimeStore((state) =>
         state.session?.notebook_id === notebookId ? state.session : null,
     );
-    const counting = own?.state === 'READY' || own?.state === 'RECONNECTING';
+    const counting = counts(own);
     const ended = !sessionActive(own);
     const [state, setState] = useState<{ id: number | undefined; quota: Quota | null } | null>(
         null,
     );
     const [attempt, setAttempt] = useState(0);
-    // 0 до первого тика: остаток считается от момента чтения, не раньше
-    const [now, setNow] = useState(0);
 
     useEffect(() => {
         if (notebookId === undefined || !user) return;
@@ -68,12 +64,30 @@ export function useQuota(
         return () => document.removeEventListener('visibilitychange', reread);
     }, []);
 
+    return state && state.id === notebookId ? state.quota : null;
+}
+
+/** Окружение запущено и расходует часы. */
+const counts = (session: RuntimeSession | null): boolean =>
+    session?.state === 'READY' || session?.state === 'RECONNECTING';
+
+/**
+ * Остаток квоты сейчас; пока окружение расходует часы — тик раз в секунду. Вызывается в баннере,
+ * а не в странице: тик перерисовывает только баннер.
+ * @param quota прочитанная квота
+ * @param session своя сессия окружения
+ * @returns секунды или `null` — квота не прочитана
+ */
+export function useRemaining(quota: Quota | null, session: RuntimeSession | null): number | null {
+    const counting = counts(session);
+    const [now, setNow] = useState(0);
+
     useEffect(() => {
         if (!counting) return;
+        setNow(Date.now());
         const timer = setInterval(() => setNow(Date.now()), 1000);
         return () => clearInterval(timer);
     }, [counting]);
 
-    const quota = state && state.id === notebookId ? state.quota : null;
-    return quota && { remaining: remainingAt(quota, counting, now), renew: quota.renew };
+    return quota && remainingAt(quota, counting, now);
 }

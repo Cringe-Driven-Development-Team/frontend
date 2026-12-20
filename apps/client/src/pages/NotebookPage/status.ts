@@ -123,7 +123,8 @@ export function bannerKind(runtime: Runtime, remaining: number | null): BannerKi
     if (
         (runtime.startFailed && runtime.error === 'quota_exhausted') ||
         (session?.state === 'STOPPED' && session.reason === QUOTA_REASON) ||
-        remaining === 0
+        // локальный отсчёт может дойти до нуля раньше сервера: работающее окружение — «10 минут»
+        (remaining === 0 && !sessionActive(session))
     ) {
         return 'quotaExhausted';
     }

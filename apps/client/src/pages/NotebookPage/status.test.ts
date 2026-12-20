@@ -42,7 +42,14 @@ test('остаток 10 минут у работающего окружения 
     const ready = runtime({ session: session() });
     expect(bannerKind(ready, 600)).toBe('quotaLow');
     expect(bannerKind(ready, 601)).toBeNull();
-    expect(bannerKind(ready, 0)).toBe('quotaExhausted');
+});
+
+test('отсчёт дошёл до нуля раньше сервера — окружение ещё работает, баннер «10 минут»', () => {
+    expect(bannerKind(runtime({ session: session() }), 0)).toBe('quotaLow');
+});
+
+test('без окружения и с нулевым остатком — часы закончились', () => {
+    expect(bannerKind(runtime(), 0)).toBe('quotaExhausted');
 });
 
 test('без окружения остаток не предупреждает', () => {
