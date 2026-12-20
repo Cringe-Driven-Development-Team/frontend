@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { BillingEnvironment, BillingUsage } from '@cdd/schemas/types';
 import {
+    axisLabels,
     chartDays,
     dayMonth,
     duration,
@@ -8,6 +9,7 @@ import {
     hours,
     resources,
     sessionStart,
+    shortDate,
     usageLevel,
 } from './format';
 
@@ -106,4 +108,17 @@ test('даты: обновление квоты по UTC, начало сесс�
     expect(dayMonth('2027-01-07T00:00:00Z')).toBe('7 января');
     const local = new Date(2026, 11, 21, 14, 5).toISOString();
     expect(sessionStart(local)).toBe('21 дек, 14:05');
+});
+
+test('короткая дата оси — день и месяц', () => {
+    expect(shortDate('2026-12-07')).toBe('7 дек');
+    expect(shortDate('2027-01-06')).toBe('6 янв');
+});
+
+test('подписи оси — раз в неделю и последний день, без тесноты у края', () => {
+    expect(axisLabels(31)).toEqual([0, 7, 14, 21, 30]);
+    expect(axisLabels(30)).toEqual([0, 7, 14, 21, 29]);
+    expect(axisLabels(29)).toEqual([0, 7, 14, 21, 28]);
+    expect(axisLabels(25)).toEqual([0, 7, 14, 24]);
+    expect(axisLabels(1)).toEqual([0]);
 });

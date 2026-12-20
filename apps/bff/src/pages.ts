@@ -12,6 +12,7 @@ export const PAGES = {
     notebook: 'notebooks/$notebookId',
     shared: 'p/$token',
     profile: 'profile',
+    billing: 'billing',
     notFound: '404',
 } as const;
 

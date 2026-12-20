@@ -76,7 +76,7 @@ export const STOP_LABEL: Record<
 > = {
     manual: { text: 'Вручную' },
     idle: { text: 'По простою' },
-    quota: { text: 'По лимиту' },
+    quota: { text: 'По лимиту', error: true },
     startup_error: { text: 'Ошибка запуска', error: true },
     environment_error: { text: 'Ошибка окружения', error: true },
 };
@@ -130,4 +130,26 @@ export function sessionStart(iso: string): string {
     const date = new Date(iso);
     const time = `${date.getHours()}:${String(date.getMinutes()).padStart(2, '0')}`;
     return `${date.getDate()} ${MONTHS[date.getMonth()]}, ${time}`;
+}
+
+/**
+ * Короткая дата оси графика «7 дек».
+ * @param date дата UTC `YYYY-MM-DD`
+ */
+export function shortDate(date: string): string {
+    const [, month, day] = date.split('-').map(Number);
+    return `${day} ${MONTHS[month! - 1]}`;
+}
+
+/**
+ * Индексы дней с подписью на оси: раз в неделю и последний день; недельную подпись ближе
+ * четырёх дней к последней убираем, чтобы подписи не налезали.
+ * @param count число дней графика
+ */
+export function axisLabels(count: number): number[] {
+    const last = count - 1;
+    const labels: number[] = [];
+    for (let i = 0; i < last; i += 7) if (last - i >= 4 || i === 0) labels.push(i);
+    labels.push(last);
+    return labels;
 }
