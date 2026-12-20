@@ -3,6 +3,7 @@
 import {
     array,
     boolean,
+    date,
     datetime,
     exactlyOne,
     int,
@@ -31,6 +32,8 @@ import type { NotebookReaders, PublicLink } from '@cdd/schemas/types';
 
 import type {
     AuthResponse,
+    BillingUsage,
+    BillingUsageSessionsPage,
     Comment,
     CommentPage,
     ImportNotebookResponse,
@@ -434,3 +437,78 @@ export const onlineConfMeResponse: Validator<OnlineConfNotebookSettings> = valid
 
 /** Пользователь Identity по ID или логину. */
 export const onlineConfUserResponse: Validator<OnlineConfUser> = validator(onlineConfUser);
+
+const bytes = nullable(int({ min: 0 }));
+const vcpu = nullable(int({ min: 1 }));
+const memory = nullable(int({ min: 1 }));
+
+/** Квота исполнения текущего периода; `null` в окружении — данных нет. */
+export const billingUsageResponse: Validator<BillingUsage> = validator(
+    object({
+        plan: oneOf(['free', 'lite', 'pro']),
+        period_start: datetime,
+        period_end: datetime,
+        as_of: datetime,
+        limit_seconds: int({ min: 1 }),
+        used_seconds: int({ min: 0 }),
+        remaining_seconds: int({ min: 0 }),
+        daily_usage: array(object({ date, used_seconds: int({ min: 0 }) })),
+        environment: object({
+            state: oneOf([
+                'PROVISIONING',
+                'STARTING',
+                'READY',
+                'RECONNECTING',
+                'STOPPING',
+                'STOPPED',
+                'FAILED',
+                'UNAVAILABLE',
+            ]),
+            vcpu_count: vcpu,
+            memory_bytes: memory,
+            workspace_used_bytes: bytes,
+            workspace_available_bytes: bytes,
+        }),
+        resource_profile: object({ vcpu_count: vcpu, memory_bytes: memory }),
+    }),
+);
+
+/** Страница истории сессий окружения. */
+export const billingSessionsResponse: Validator<BillingUsageSessionsPage> = validator(
+    object({
+        items: array(
+            object({
+                session_id: uuid,
+                notebook_id: int({ min: 1 }),
+                notebook_title: string(),
+                started_at: datetime,
+                ended_at: nullable(datetime),
+                duration_seconds: int({ min: 0 }),
+                stop_reason: nullable(
+                    oneOf([
+                        'requested',
+                        'idle_timeout',
+                        'quota_exhausted',
+                        'environment_failed',
+                        'startup_timeout',
+                        'capacity_exceeded',
+                        'kernel_died',
+                        'agent_unreachable',
+                        'environment_lost',
+                        'protocol_error',
+                    ]),
+                ),
+                stop_category: nullable(
+                    oneOf(['manual', 'idle', 'quota', 'startup_error', 'environment_error']),
+                ),
+                notebook_accessible: boolean,
+                billable_seconds_in_period: int({ min: 0 }),
+            }),
+        ),
+        next_cursor: nullable(string({ min: 1 })),
+        total: int({ min: 0 }),
+        as_of: datetime,
+        period_start: datetime,
+        period_end: datetime,
+    }),
+);

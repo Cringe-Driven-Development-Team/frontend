@@ -37,7 +37,8 @@ export type RuntimeError =
     | 'stopFailed'
     | 'interruptFailed'
     | 'run_all_disabled'
-    | 'settings_unavailable';
+    | 'settings_unavailable'
+    | 'quota_exhausted';
 
 /** Обычный интервал между обходами опроса. */
 export const POLL_INTERVAL_MS = 2000;
@@ -472,6 +473,8 @@ const errorOf = (error: unknown): RuntimeError => {
             return 'conflict';
         case 'onlineconf_unavailable':
             return 'settings_unavailable';
+        case 'runtime_quota_exhausted':
+            return 'quota_exhausted';
         default:
             return 'failed';
     }
@@ -537,7 +540,11 @@ export async function startRuntime(): Promise<void> {
         const current = isBffError(error) ? error.activeRuntimeSession : undefined;
         // состояние могло измениться после первоначальной загрузки: показываем занятую сессию
         if (current) return observe(current);
-        set({ startFailed: true });
+        // исчерпание квоты объясняет баннер; снекбар его не показывает
+        set({
+            startFailed: true,
+            error: errorOf(error) === 'quota_exhausted' ? 'quota_exhausted' : null,
+        });
     }
 }
 

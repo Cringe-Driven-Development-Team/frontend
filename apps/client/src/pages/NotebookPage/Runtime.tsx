@@ -4,6 +4,7 @@ import { useNavigate } from '@cdd-team/router';
 import { Button } from '@components/Button/Button';
 import { Icon, type IconName } from '@components/Icon/Icon';
 import { Modal } from '@components/Modal/Modal';
+import { dayMonth } from '@modules/billing/format';
 import { ClampedName } from '@modules/notebookDelete/ClampedName';
 import { api } from '@api/bff';
 import {
@@ -18,6 +19,7 @@ import {
     useRuntimeStore,
 } from '@stores/runtime';
 import { FILES_BUTTON_ID, FILES_PANEL_ID } from './files/FilesPanel';
+import { useRemaining, type Quota } from './quota';
 import { SEARCH_BUTTON_ID, SEARCH_PANEL_ID } from './search';
 import {
     bannerKind,
@@ -185,6 +187,16 @@ const BANNER: Record<
         title: 'Не удалось запустить окружение',
         text: 'Сохранённые ячейки и результаты доступны, правки сохраняются.',
     },
+    quotaLow: {
+        icon: 'alert',
+        title: 'Осталось 10 минут исполнения',
+        text: 'Часы на этот месяц почти закончились. Когда они кончатся, окружение завершится — результаты выполненных ячеек сохранятся.',
+    },
+    quotaExhausted: {
+        icon: 'dot',
+        title: 'Часы на этот месяц закончились',
+        text: 'Окружение завершено, результаты выполненных ячеек сохранены, очередь отменена.',
+    },
     idle: {
         icon: 'dot',
         title: 'Окружение завершено после 15 минут бездействия',
@@ -211,7 +223,12 @@ function bannerActions(
     runtime: Runtime,
     openNotebook: (notebookId: number) => void,
     confirmStop: () => void,
+    openBilling: () => void,
 ): BannerAction[] {
+    if (kind === 'quotaLow' || kind === 'quotaExhausted') {
+        const primary = kind === 'quotaExhausted' ? { primary: true as const } : {};
+        return [{ label: 'Сменить тариф', onClick: openBilling, ...primary }];
+    }
     const one = bannerAction(kind, runtime);
     if (kind !== 'busy') return one ? [one] : [];
     const notebookId = runtime.session!.notebook_id;
@@ -254,6 +271,8 @@ function bannerAction(kind: BannerKind, runtime: Runtime): BannerAction | undefi
                 primary: true,
             };
         case 'linkLost':
+        case 'quotaLow':
+        case 'quotaExhausted':
             return undefined;
     }
 }
@@ -261,26 +280,39 @@ function bannerAction(kind: BannerKind, runtime: Runtime): BannerAction | undefi
 /** Свойства {@link RuntimeBanner}. */
 interface RuntimeBannerProps {
     className?: string;
+    /** Квота исполнения из `useQuota`; `null` — не прочитана */
+    quota: Quota | null;
 }
 
 /**
  * Состояние окружения над ячейками: не запущено, занято другим блокнотом, ошибка запуска или
- * очистки, завершено по простою, нет связи.
+ * очистки, завершено по простою, нет связи, часы на исходе или закончились.
  * @returns баннер или ничего
  */
-export function RuntimeBanner({ className }: RuntimeBannerProps) {
+export function RuntimeBanner({ className, quota }: RuntimeBannerProps) {
     const runtime = useRuntimeStore();
     const navigate = useNavigate();
     const [confirm, setConfirm] = useState(false);
-    const kind = bannerKind(runtime);
+    const remaining = useRemaining(
+        quota,
+        runtime.session?.notebook_id === runtime.notebookId ? runtime.session : null,
+    );
+    const kind = bannerKind(runtime, remaining);
     if (!kind) return null;
-    const shown = BANNER[kind];
+    const shown =
+        kind === 'quotaExhausted' && quota
+            ? {
+                  ...BANNER[kind],
+                  text: `${BANNER[kind].text} Часы обновятся ${dayMonth(quota.renew)}.`,
+              }
+            : BANNER[kind];
     const actions = bannerActions(
         kind,
         runtime,
         (notebookId) =>
             navigate({ to: '/notebooks/$notebookId', params: { notebookId: String(notebookId) } }),
         () => setConfirm(true),
+        () => navigate({ to: '/billing' }),
     );
     return (
         <div

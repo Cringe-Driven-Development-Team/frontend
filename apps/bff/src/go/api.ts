@@ -1,4 +1,6 @@
 import type {
+    BillingUsage,
+    BillingUsageSessionsPage,
     AddNotebookCellRequest,
     ChangeCurrentUserPasswordRequest,
     Comment,
@@ -51,6 +53,8 @@ import {
     acceptedResponse,
     activeRuntimeSessionResponse,
     authResponse,
+    billingSessionsResponse,
+    billingUsageResponse,
     cellChangeResponse,
     commentPageResponse,
     commentResponse,
@@ -164,6 +168,8 @@ export type Go = {
     stopRuntimeExecutions(id: string): Promise<{ stopped: true }>;
     interruptRuntimeKernel(id: string): Promise<{ interrupt_requested: true }>;
     touchRuntimeSession(id: string): Promise<{ accepted: true }>;
+    getBillingUsage(): Promise<BillingUsage>;
+    listBillingSessions(cursor?: string): Promise<BillingUsageSessionsPage>;
     getOnlineConfAccess(): Promise<void>;
     listOnlineConfKeys(
         query: OnlineConfPaths['/admin/keys']['GET']['params']['query'],
@@ -693,6 +699,23 @@ export function createGo(session: Session): Go {
                 ),
                 [200],
                 acceptedResponse,
+            ),
+        getBillingUsage: async () =>
+            unwrap(
+                await call((init) => workspaceRequest('GET', '/billing/usage', { init })),
+                [200],
+                billingUsageResponse,
+            ),
+        listBillingSessions: async (cursor) =>
+            unwrap(
+                await call((init) =>
+                    workspaceRequest('GET', '/billing/usage/sessions', {
+                        params: { query: { cursor } },
+                        init,
+                    }),
+                ),
+                [200],
+                billingSessionsResponse,
             ),
         getOnlineConfAccess: async () => {
             unwrap(

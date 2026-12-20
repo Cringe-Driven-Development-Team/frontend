@@ -78,6 +78,7 @@ import {
     scrollToCurrent,
     useNotebookSearch,
 } from './search';
+import { useQuota } from './quota';
 import { useSettings } from './settings';
 import {
     cellRun,
@@ -124,7 +125,7 @@ const ERRORS = {
 };
 
 /** Тексты снекбара по ошибкам команд окружения */
-const RUNTIME_ERRORS: Record<RuntimeError, string> = {
+const RUNTIME_ERRORS: Record<Exclude<RuntimeError, 'quota_exhausted'>, string> = {
     network: 'Не удалось отправить команду окружению',
     queue_full: 'Очередь исполнения переполнена — повторите позже',
     unavailable: 'Окружение сейчас недоступно',
@@ -423,7 +424,8 @@ function NotebookView({ source }: { source: Source }) {
     }, [notebook.error, notebook.failure]);
 
     useEffect(() => {
-        if (!runtime.error) return;
+        // исчерпание квоты объясняет баннер окружения
+        if (!runtime.error || runtime.error === 'quota_exhausted') return;
         const shown =
             runtime.error === 'network'
                 ? showSnackbar(RUNTIME_ERRORS.network, {
@@ -463,6 +465,7 @@ function NotebookView({ source }: { source: Source }) {
     useEffect(() => closeThread, [id]);
     // лимит ячеек и запуск нужны только редактору
     const gate = settingsGate(useSettings(view && !view.readOnly ? id : undefined), cells.length);
+    const quota = useQuota(view && !view.readOnly ? id : undefined);
     const addDisabled = locked || !gate.canAdd;
     const isEmpty = ready && cells.length === 0 && notebook.orphans.length === 0;
     const broken = load === 'error' || load === 'missing';
@@ -789,7 +792,9 @@ function NotebookView({ source }: { source: Source }) {
                         <Button onClick={() => navigate({ to: '/' })}>К моим блокнотам</Button>
                     </StateBlock>
                 )}
-                {ready && !readOnly && <RuntimeBanner key="runtime" className={styles.column} />}
+                {ready && !readOnly && (
+                    <RuntimeBanner key="runtime" className={styles.column} quota={quota} />
+                )}
                 {ready && !readOnly && <ConflictBanner key="conflict" className={styles.column} />}
                 {ready && !readOnly && gate.reason && (
                     <p

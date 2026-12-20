@@ -407,6 +407,7 @@ export interface RuntimeError {
         | 'conflict'
         | 'queue_full'
         | 'runtime_unavailable'
+        | 'runtime_quota_exhausted'
         | 'internal';
     message: string;
 }
@@ -420,6 +421,89 @@ export interface RuntimeActiveSessionConflict {
 
 /** 409 запуска runtime-сессии. */
 export type RuntimeConflictResponse = RuntimeActiveSessionConflict | RuntimeError;
+
+/** Тариф квоты исполнения. */
+export type BillingPlan = 'free' | 'lite' | 'pro';
+
+/** Расход квоты за день UTC. */
+export interface BillingDailyUsage {
+    /** Дата UTC, `YYYY-MM-DD` */
+    date: string;
+    used_seconds: number;
+}
+
+/** Окружение пользователя; `null` — данных нет, не ноль. */
+export interface BillingEnvironment {
+    state:
+        | 'PROVISIONING'
+        | 'STARTING'
+        | 'READY'
+        | 'RECONNECTING'
+        | 'STOPPING'
+        | 'STOPPED'
+        | 'FAILED'
+        | 'UNAVAILABLE';
+    vcpu_count: number | null;
+    memory_bytes: number | null;
+    workspace_used_bytes: number | null;
+    workspace_available_bytes: number | null;
+}
+
+/** Планируемые ресурсы окружения. */
+export interface BillingResourceProfile {
+    vcpu_count: number | null;
+    memory_bytes: number | null;
+}
+
+/** Квота исполнения текущего периода; время — целые секунды. */
+export interface BillingUsage {
+    plan: BillingPlan;
+    period_start: string;
+    /** Исключительный конец периода и дата обновления квоты */
+    period_end: string;
+    as_of: string;
+    limit_seconds: number;
+    used_seconds: number;
+    remaining_seconds: number;
+    daily_usage: BillingDailyUsage[];
+    environment: BillingEnvironment;
+    resource_profile: BillingResourceProfile;
+}
+
+/** Строка истории сессий окружения. */
+export interface BillingUsageSession {
+    session_id: string;
+    notebook_id: number;
+    notebook_title: string;
+    started_at: string;
+    ended_at: string | null;
+    duration_seconds: number;
+    stop_reason:
+        | 'requested'
+        | 'idle_timeout'
+        | 'quota_exhausted'
+        | 'environment_failed'
+        | 'startup_timeout'
+        | 'capacity_exceeded'
+        | 'kernel_died'
+        | 'agent_unreachable'
+        | 'environment_lost'
+        | 'protocol_error'
+        | null;
+    stop_category: 'manual' | 'idle' | 'quota' | 'startup_error' | 'environment_error' | null;
+    notebook_accessible: boolean;
+    billable_seconds_in_period: number;
+}
+
+/** Страница истории сессий от новых к старым. */
+export interface BillingUsageSessionsPage {
+    items: BillingUsageSession[];
+    next_cursor: string | null;
+    total: number;
+    as_of: string;
+    period_start: string;
+    period_end: string;
+}
 
 /** Состояние исполнения. */
 export type RuntimeExecutionState =
@@ -790,6 +874,18 @@ export type WorkspacePaths = {
             params: { path: Id };
             body: Json<RuntimeStartRequest>;
             responses: { 202: RuntimeSession; 409: RuntimeConflictResponse } & RuntimeErrors;
+        };
+    };
+    '/billing/usage': {
+        GET: { responses: { 200: BillingUsage } & Errors<401 | 403 | 500 | 503 | 504, Error> };
+    };
+    '/billing/usage/sessions': {
+        GET: {
+            params: { query: { limit?: number; cursor?: string } };
+            responses: { 200: BillingUsageSessionsPage } & Errors<
+                400 | 401 | 403 | 500 | 503 | 504,
+                Error
+            >;
         };
     };
     '/runtime-sessions/active': {

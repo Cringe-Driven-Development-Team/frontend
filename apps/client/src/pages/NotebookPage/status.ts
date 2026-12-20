@@ -18,6 +18,10 @@ export type Label = { tone: SaveStatusTone; text: string };
 
 /** Безопасный код причины завершения по простою (backend#13). */
 const IDLE_REASON = 'idle_timeout';
+/** Штатная остановка по исчерпанию квоты исполнения (backend#199). */
+const QUOTA_REASON = 'quota_exhausted';
+/** Предупреждение о квоте: остаток не больше 10 минут. */
+const QUOTA_LOW_SECONDS = 600;
 /** Все слоты окружений заняты (`RUNTIME_MAX_ACTIVE`): временно, запуск можно повторить. */
 const CAPACITY_REASON = 'capacity_exceeded';
 
@@ -97,14 +101,30 @@ export type BannerKind =
     | 'capacityExceeded'
     | 'startFailed'
     | 'idle'
+    | 'quotaLow'
+    | 'quotaExhausted'
     | 'notStarted';
 
 /**
- * Баннер окружения: нет связи, занято другим блокнотом, ошибка очистки, все окружения заняты,
- * ошибка запуска, завершено по простою, не запущено. Живая своя сессия без проблем — без баннера:
- * её видно по статусу в шапке.
+ * Сервер сообщил об исчерпании квоты: отказ запуска 409 или остановка своей сессии по квоте.
+ * @param runtime состояние стора окружения
  */
-export function bannerKind(runtime: Runtime): BannerKind | null {
+export function quotaSignal(runtime: Runtime): boolean {
+    const session = own(runtime);
+    return (
+        (runtime.startFailed && runtime.error === 'quota_exhausted') ||
+        (session?.state === 'STOPPED' && session.reason === QUOTA_REASON)
+    );
+}
+
+/**
+ * Баннер окружения: нет связи, занято другим блокнотом, ошибка очистки, часы закончились, все
+ * окружения заняты, ошибка запуска, завершено по простою, осталось 10 минут, не запущено. Живая
+ * своя сессия без проблем — без баннера: её видно по статусу в шапке.
+ * @param runtime состояние стора окружения
+ * @param remaining остаток квоты в секундах; `null` — не прочитан
+ */
+export function bannerKind(runtime: Runtime, remaining: number | null): BannerKind | null {
     const session = own(runtime);
     if (runtime.linkLost) return 'linkLost';
     if (!session && sessionActive(runtime.session)) return 'busy';
@@ -112,13 +132,24 @@ export function bannerKind(runtime: Runtime): BannerKind | null {
     if (sessionActive(session) && session?.cleanup_error) return 'cleanup';
     // слот уже свободен, но очистка не подтверждена: «Завершаем…» в шапке, не «не запущено»
     if (cleaning(session)) return null;
+    // свежий положительный остаток — период обновился, прежний отказ уже не про сейчас
+    const renewed = remaining !== null && remaining > 0;
+    if (
+        (quotaSignal(runtime) && !renewed) ||
+        // локальный отсчёт может дойти до нуля раньше сервера: работающее окружение — «10 минут»
+        (remaining === 0 && !sessionActive(session))
+    ) {
+        return 'quotaExhausted';
+    }
     // ошибка нового запуска важнее причины прежней FAILED-сессии в сторе
-    if (runtime.startFailed) return 'startFailed';
+    if (runtime.startFailed && runtime.error !== 'quota_exhausted') return 'startFailed';
     if (session?.state === 'FAILED') {
         return session.reason === CAPACITY_REASON ? 'capacityExceeded' : 'startFailed';
     }
     if (session?.state === 'STOPPED' && session.reason === IDLE_REASON) return 'idle';
-    if (sessionActive(session)) return null;
+    if (sessionActive(session)) {
+        return remaining !== null && remaining <= QUOTA_LOW_SECONDS ? 'quotaLow' : null;
+    }
     return 'notStarted';
 }
 
