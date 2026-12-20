@@ -78,6 +78,7 @@ import {
     scrollToCurrent,
     useNotebookSearch,
 } from './search';
+import { useQuota } from './quota';
 import { useSettings } from './settings';
 import {
     cellRun,
@@ -135,6 +136,7 @@ const RUNTIME_ERRORS: Record<RuntimeError, string> = {
     interruptFailed: 'Не удалось остановить выполнение',
     run_all_disabled: 'Запуск всех ячеек отключён',
     settings_unavailable: 'Настройки недоступны, запуск не выполнен',
+    quota_exhausted: 'Часы исполнения на этот месяц закончились',
 };
 
 /** Сколько миллисекунд подсвечена ячейка после перехода «К выполняемой ячейке» */
@@ -463,6 +465,7 @@ function NotebookView({ source }: { source: Source }) {
     useEffect(() => closeThread, [id]);
     // лимит ячеек и запуск нужны только редактору
     const gate = settingsGate(useSettings(view && !view.readOnly ? id : undefined), cells.length);
+    const quota = useQuota(view && !view.readOnly ? id : undefined);
     const addDisabled = locked || !gate.canAdd;
     const isEmpty = ready && cells.length === 0 && notebook.orphans.length === 0;
     const broken = load === 'error' || load === 'missing';
@@ -789,7 +792,9 @@ function NotebookView({ source }: { source: Source }) {
                         <Button onClick={() => navigate({ to: '/' })}>К моим блокнотам</Button>
                     </StateBlock>
                 )}
-                {ready && !readOnly && <RuntimeBanner key="runtime" className={styles.column} />}
+                {ready && !readOnly && (
+                    <RuntimeBanner key="runtime" className={styles.column} quota={quota} />
+                )}
                 {ready && !readOnly && <ConflictBanner key="conflict" className={styles.column} />}
                 {ready && !readOnly && gate.reason && (
                     <p
