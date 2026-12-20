@@ -1,8 +1,10 @@
-# 2026_2_Cringe_Driven_Development
+<h1 align="center">Cellestial</h1>
 
 ![Главная страница Cellestial со списком блокнотов](.github/assets/cellestial-home.png)
 
-Frontend проекта «Colab» (Cellestial) команды «Cringe Driven Development».
+<div align="center">
+
+Фронтенд аналога Google Colab от команды «Cringe Driven Development»
 
 [![Сервис cellestial.ru](https://img.shields.io/badge/cellestial.ru-7A5AF8?style=for-the-badge&logo=googlechrome&logoColor=white)](https://cellestial.ru)
 [![Организация на GitHub](https://img.shields.io/badge/Организация-24292F?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Cringe-Driven-Development-Team)
@@ -11,6 +13,8 @@ Frontend проекта «Colab» (Cellestial) команды «Cringe Driven De
 [![Документация](https://img.shields.io/badge/Документация-5C73E7?style=for-the-badge&logo=vitepress&logoColor=white)](https://docs.cellestial.ru/documentation/)
 [![Контракт API](https://img.shields.io/badge/Контракт_API-85EA2D?style=for-the-badge&logo=openapiinitiative&logoColor=black)](docs/api-contract.md)
 [![Бэкенд](https://img.shields.io/badge/Бэкенд-00ADD8?style=for-the-badge&logo=go&logoColor=white)](https://github.com/Cringe-Driven-Development-Team/backend)
+
+</div>
 
 ## Навигация
 
