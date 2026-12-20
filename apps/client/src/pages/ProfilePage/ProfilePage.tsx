@@ -14,6 +14,7 @@ import { useSessionStore } from '@stores/session';
 import { LoginForm } from './LoginForm';
 import { LogoutAllSection } from './LogoutAllSection';
 import { PasswordForm } from './PasswordForm';
+import { PlanSection } from './PlanSection';
 import { ProfileSkeleton } from './ProfileSkeleton';
 import { TwoFactorSection } from './TwoFactorSection';
 import styles from './ProfilePage.module.css';
@@ -101,6 +102,7 @@ export function ProfilePage() {
                         </StateBlock>
                     )}
                     {status === 'ready' && <LoginForm key="login" login={login} />}
+                    {status === 'ready' && <PlanSection key="plan" />}
                     {status === 'ready' && <TwoFactorSection key="two-factor" />}
                     {status === 'ready' && <PasswordForm key="password" />}
                     {status === 'ready' && <LogoutAllSection key="logout-all" />}
