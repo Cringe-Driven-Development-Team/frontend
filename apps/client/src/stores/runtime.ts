@@ -540,7 +540,7 @@ export async function startRuntime(): Promise<void> {
         const current = isBffError(error) ? error.activeRuntimeSession : undefined;
         // состояние могло измениться после первоначальной загрузки: показываем занятую сессию
         if (current) return observe(current);
-        // исчерпание квоты объясняет баннер, снекбар не нужен: failure не увеличиваем
+        // исчерпание квоты объясняет баннер; снекбар его не показывает
         set({
             startFailed: true,
             error: errorOf(error) === 'quota_exhausted' ? 'quota_exhausted' : null,

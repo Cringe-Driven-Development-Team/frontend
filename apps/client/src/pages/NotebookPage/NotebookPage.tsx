@@ -125,7 +125,7 @@ const ERRORS = {
 };
 
 /** Тексты снекбара по ошибкам команд окружения */
-const RUNTIME_ERRORS: Record<RuntimeError, string> = {
+const RUNTIME_ERRORS: Record<Exclude<RuntimeError, 'quota_exhausted'>, string> = {
     network: 'Не удалось отправить команду окружению',
     queue_full: 'Очередь исполнения переполнена — повторите позже',
     unavailable: 'Окружение сейчас недоступно',
@@ -136,7 +136,6 @@ const RUNTIME_ERRORS: Record<RuntimeError, string> = {
     interruptFailed: 'Не удалось остановить выполнение',
     run_all_disabled: 'Запуск всех ячеек отключён',
     settings_unavailable: 'Настройки недоступны, запуск не выполнен',
-    quota_exhausted: 'Часы исполнения на этот месяц закончились',
 };
 
 /** Сколько миллисекунд подсвечена ячейка после перехода «К выполняемой ячейке» */
@@ -425,7 +424,8 @@ function NotebookView({ source }: { source: Source }) {
     }, [notebook.error, notebook.failure]);
 
     useEffect(() => {
-        if (!runtime.error) return;
+        // исчерпание квоты объясняет баннер окружения
+        if (!runtime.error || runtime.error === 'quota_exhausted') return;
         const shown =
             runtime.error === 'network'
                 ? showSnackbar(RUNTIME_ERRORS.network, {

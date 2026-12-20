@@ -11,8 +11,8 @@ const height = (seconds: number | null, max: number) =>
 export function HoursChart({ usage }: { usage: BillingUsage }) {
     const days = chartDays(usage);
     const max = Math.max(1, ...days.map((day) => day.seconds ?? 0));
-    const labels = axisLabels(days.length);
     const today = days.findIndex((day) => day.today);
+    const labels = axisLabels(days.length, today);
     const phone = [...new Set([0, today, days.length - 1].filter((i) => i >= 0))];
     const label = (i: number) => `${shortDate(days[i]!.date)}${days[i]!.today ? ' · сегодня' : ''}`;
     return (

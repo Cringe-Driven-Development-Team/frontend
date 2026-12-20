@@ -142,14 +142,16 @@ export function shortDate(date: string): string {
 }
 
 /**
- * Индексы дней с подписью на оси: раз в неделю и последний день; недельную подпись ближе
- * четырёх дней к последней убираем, чтобы подписи не налезали.
+ * Индексы дней с подписью на оси: раз в неделю, последний день и сегодня. Подписи ближе четырёх
+ * дней к последней или к сегодняшней убираем, чтобы они не налезали.
  * @param count число дней графика
+ * @param today индекс сегодняшнего дня; `-1` — сегодня вне периода
  */
-export function axisLabels(count: number): number[] {
+export function axisLabels(count: number, today: number): number[] {
     const last = count - 1;
     const labels: number[] = [];
     for (let i = 0; i < last; i += 7) if (last - i >= 4 || i === 0) labels.push(i);
     labels.push(last);
-    return labels;
+    if (today < 0) return labels;
+    return [...labels.filter((i) => Math.abs(i - today) >= 4), today].toSorted((a, b) => a - b);
 }

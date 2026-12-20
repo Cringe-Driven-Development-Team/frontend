@@ -116,9 +116,16 @@ test('короткая дата оси — день и месяц', () => {
 });
 
 test('подписи оси — раз в неделю и последний день, без тесноты у края', () => {
-    expect(axisLabels(31)).toEqual([0, 7, 14, 21, 30]);
-    expect(axisLabels(30)).toEqual([0, 7, 14, 21, 29]);
-    expect(axisLabels(29)).toEqual([0, 7, 14, 21, 28]);
-    expect(axisLabels(25)).toEqual([0, 7, 14, 24]);
-    expect(axisLabels(1)).toEqual([0]);
+    expect(axisLabels(31, -1)).toEqual([0, 7, 14, 21, 30]);
+    expect(axisLabels(30, -1)).toEqual([0, 7, 14, 21, 29]);
+    expect(axisLabels(29, -1)).toEqual([0, 7, 14, 21, 28]);
+    expect(axisLabels(25, -1)).toEqual([0, 7, 14, 24]);
+    expect(axisLabels(1, -1)).toEqual([0]);
+});
+
+test('сегодняшний день подписан всегда, соседние подписи уступают ему место', () => {
+    expect(axisLabels(31, 14)).toEqual([0, 7, 14, 21, 30]);
+    expect(axisLabels(31, 16)).toEqual([0, 7, 16, 21, 30]);
+    expect(axisLabels(31, 29)).toEqual([0, 7, 14, 21, 29]);
+    expect(axisLabels(31, 1)).toEqual([1, 7, 14, 21, 30]);
 });
