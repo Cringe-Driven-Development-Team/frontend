@@ -12,6 +12,7 @@ import { Link } from '@cdd-team/router';
 import { BillingSkeleton } from './BillingSkeleton';
 import { HoursChart } from './HoursChart';
 import { PlanCard } from './PlanCard';
+import { SessionsSection } from './SessionsSection';
 import styles from './BillingPage.module.css';
 
 type Usage = Output<'/api/billing/usage', 'GET'>;
@@ -80,6 +81,7 @@ export function BillingPage() {
                     )}
                     {typeof usage === 'object' && <PlanCard key="plan" usage={usage} />}
                     {typeof usage === 'object' && <HoursChart key="chart" usage={usage} />}
+                    {typeof usage === 'object' && <SessionsSection key="sessions" />}
                 </div>
             </div>
         </div>
