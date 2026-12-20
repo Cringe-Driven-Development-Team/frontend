@@ -32,8 +32,6 @@ Frontend проекта «Colab» (Cellestial) команды «Cringe Driven De
 
 ## Наши npm-пакеты
 
-Все пакеты — в [@cdd-team](https://www.npmjs.com/org/cdd-team). Исходный код — в [frontend-packages](https://github.com/Cringe-Driven-Development-Team/frontend-packages).
-
 | Пакет | Назначение | npm |
 | --- | --- | :---: |
 | <img src=".github/assets/packages/react.png" width="20" align="center" alt="">&nbsp; [react](https://www.npmjs.com/package/@cdd-team/react) | Компоненты, JSX и хуки | ![Версия @cdd-team/react](https://img.shields.io/npm/v/@cdd-team/react?label=&color=7455df) |
