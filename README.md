@@ -32,19 +32,19 @@ Frontend проекта «Colab» (Cellestial) команды «Cringe Driven De
 
 ## Наши npm-пакеты
 
-Все библиотеки разработаны командой в репозитории [frontend-packages](https://github.com/Cringe-Driven-Development-Team/frontend-packages).
+Все пакеты — в [@cdd-team](https://www.npmjs.com/org/cdd-team). Исходный код — в [frontend-packages](https://github.com/Cringe-Driven-Development-Team/frontend-packages).
 
-| Пакет | Назначение | Версия в npm |
-| --- | --- | --- |
-| [@cdd-team/react](https://www.npmjs.com/package/@cdd-team/react) | Собственная реализация React | ![Версия @cdd-team/react](https://img.shields.io/npm/v/@cdd-team/react) |
-| [@cdd-team/zustand](https://www.npmjs.com/package/@cdd-team/zustand) | Управление состоянием приложения | ![Версия @cdd-team/zustand](https://img.shields.io/npm/v/@cdd-team/zustand) |
-| [@cdd-team/router](https://www.npmjs.com/package/@cdd-team/router) | Клиентская маршрутизация по образцу TanStack Router | ![Версия @cdd-team/router](https://img.shields.io/npm/v/@cdd-team/router) |
-| [@cdd-team/clsx](https://www.npmjs.com/package/@cdd-team/clsx) | Объединение CSS-классов по условиям | ![Версия @cdd-team/clsx](https://img.shields.io/npm/v/@cdd-team/clsx) |
-| [@cdd-team/http-client](https://www.npmjs.com/package/@cdd-team/http-client) | Типизированный HTTP-клиент | ![Версия @cdd-team/http-client](https://img.shields.io/npm/v/@cdd-team/http-client) |
-| [@cdd-team/serialize-javascript](https://www.npmjs.com/package/@cdd-team/serialize-javascript) | Безопасная сериализация данных для вставки в HTML | ![Версия @cdd-team/serialize-javascript](https://img.shields.io/npm/v/@cdd-team/serialize-javascript) |
-| [@cdd-team/vite-plugin-bff-html](https://www.npmjs.com/package/@cdd-team/vite-plugin-bff-html) | Получение HTML от BFF с поддержкой HMR | ![Версия @cdd-team/vite-plugin-bff-html](https://img.shields.io/npm/v/@cdd-team/vite-plugin-bff-html) |
-| [@cdd-team/vite-plugin-mkcert](https://www.npmjs.com/package/@cdd-team/vite-plugin-mkcert) | Локальный HTTPS для Vite | ![Версия @cdd-team/vite-plugin-mkcert](https://img.shields.io/npm/v/@cdd-team/vite-plugin-mkcert) |
-| [@cdd-team/oxlint-plugin-jsdoc](https://www.npmjs.com/package/@cdd-team/oxlint-plugin-jsdoc) | Проверка JSDoc в Oxlint | ![Версия @cdd-team/oxlint-plugin-jsdoc](https://img.shields.io/npm/v/@cdd-team/oxlint-plugin-jsdoc) |
+| Пакет | Назначение | npm |
+| --- | --- | :---: |
+| <img src=".github/assets/packages/react.png" width="20" align="center" alt="">&nbsp; [react](https://www.npmjs.com/package/@cdd-team/react) | Компоненты, JSX и хуки | ![Версия @cdd-team/react](https://img.shields.io/npm/v/@cdd-team/react?label=&color=7455df) |
+| <img src=".github/assets/packages/zustand.png" width="20" align="center" alt="">&nbsp; [zustand](https://www.npmjs.com/package/@cdd-team/zustand) | Управление состоянием | ![Версия @cdd-team/zustand](https://img.shields.io/npm/v/@cdd-team/zustand?label=&color=7455df) |
+| <img src=".github/assets/packages/tanstack.png" width="20" align="center" alt="">&nbsp; [router](https://www.npmjs.com/package/@cdd-team/router) | Маршрутизация по образцу TanStack Router | ![Версия @cdd-team/router](https://img.shields.io/npm/v/@cdd-team/router?label=&color=7455df) |
+| <img src=".github/assets/packages/clsx.svg" width="20" align="center" alt="">&nbsp; [clsx](https://www.npmjs.com/package/@cdd-team/clsx) | Сборка строки CSS-классов | ![Версия @cdd-team/clsx](https://img.shields.io/npm/v/@cdd-team/clsx?label=&color=7455df) |
+| <img src=".github/assets/packages/http-client.svg" width="20" align="center" alt="">&nbsp; [http-client](https://www.npmjs.com/package/@cdd-team/http-client) | Типизированные HTTP-запросы | ![Версия @cdd-team/http-client](https://img.shields.io/npm/v/@cdd-team/http-client?label=&color=7455df) |
+| <img src=".github/assets/packages/serialize-javascript.svg" width="20" align="center" alt="">&nbsp; [serialize-javascript](https://www.npmjs.com/package/@cdd-team/serialize-javascript) | Безопасная вставка JSON в HTML | ![Версия @cdd-team/serialize-javascript](https://img.shields.io/npm/v/@cdd-team/serialize-javascript?label=&color=7455df) |
+| <img src=".github/assets/packages/vite.svg" width="20" align="center" alt="">&nbsp; [vite-plugin-bff-html](https://www.npmjs.com/package/@cdd-team/vite-plugin-bff-html) | HTML от BFF с поддержкой HMR | ![Версия @cdd-team/vite-plugin-bff-html](https://img.shields.io/npm/v/@cdd-team/vite-plugin-bff-html?label=&color=7455df) |
+| <img src=".github/assets/packages/vite.svg" width="20" align="center" alt="">&nbsp; [vite-plugin-mkcert](https://www.npmjs.com/package/@cdd-team/vite-plugin-mkcert) | Локальный HTTPS для Vite | ![Версия @cdd-team/vite-plugin-mkcert](https://img.shields.io/npm/v/@cdd-team/vite-plugin-mkcert?label=&color=7455df) |
+| <img src=".github/assets/packages/oxc.svg" width="20" align="center" alt="">&nbsp; [oxlint-plugin-jsdoc](https://www.npmjs.com/package/@cdd-team/oxlint-plugin-jsdoc) | Проверка JSDoc в Oxlint | ![Версия @cdd-team/oxlint-plugin-jsdoc](https://img.shields.io/npm/v/@cdd-team/oxlint-plugin-jsdoc?label=&color=7455df) |
 
 ## Команда
 
