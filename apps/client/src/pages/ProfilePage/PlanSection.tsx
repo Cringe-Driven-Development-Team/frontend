@@ -2,21 +2,42 @@ import { useEffect, useState } from '@cdd-team/react';
 
 import { api } from '@api/bff';
 import { clsx } from '@cdd-team/clsx';
-import type { BillingUsage } from '@cdd/schemas/types';
+import type { BillingSubscription, BillingUsage } from '@cdd/schemas/types';
 import { buttonClassName } from '@components/Button/Button';
 import { HoursMeter } from '@modules/billing/Meter';
 import { dayMonth, PLAN_NAME } from '@modules/billing/format';
 import { Link } from '@cdd-team/router';
 import styles from './ProfilePage.module.css';
 
+/**
+ * Срок тарифа: Free обновляет квоту, платный с автопродлением продлится, иначе действует до конца
+ * оплаченного периода.
+ * @param sub действующая подписка
+ */
+function planTerm(sub: BillingSubscription): string {
+    if (sub.plan === 'free') return `обновится ${dayMonth(sub.period_end)}`;
+    if (sub.renewal_status === 'scheduled' && sub.next_charge_at) {
+        return `продлится ${dayMonth(sub.next_charge_at)}`;
+    }
+    return `действует до ${dayMonth(sub.paid_until ?? sub.period_end)}`;
+}
+
 /** «Тариф и квота» в профиле: тариф, срок, часы и переход к подробностям. */
 export function PlanSection() {
     const [usage, setUsage] = useState<BillingUsage | 'loading' | 'error'>('loading');
+    const [subscription, setSubscription] = useState<BillingSubscription | null>(null);
 
     useEffect(() => {
         const controller = new AbortController();
-        api('GET', '/api/billing/usage', { init: { signal: controller.signal } }).then(
-            setUsage,
+        const init = { signal: controller.signal };
+        Promise.all([
+            api('GET', '/api/billing/usage', { init }),
+            api('GET', '/api/billing/subscription', { init }),
+        ]).then(
+            ([nextUsage, nextSubscription]) => {
+                setSubscription(nextSubscription);
+                setUsage(nextUsage);
+            },
             () => {
                 if (!controller.signal.aborted) setUsage('error');
             },
@@ -30,11 +51,9 @@ export function PlanSection() {
                 <h2 key="name" id="profile-plan" className={styles.sectionTitle}>
                     Тариф и квота
                 </h2>
-                {typeof usage === 'object' && (
+                {typeof usage === 'object' && subscription && (
                     <p key="term" className={styles.planTerm}>
-                        {PLAN_NAME[usage.plan]} ·{' '}
-                        {usage.plan === 'free' ? 'обновится' : 'продлится'}{' '}
-                        {dayMonth(usage.period_end)}
+                        {PLAN_NAME[subscription.plan]} · {planTerm(subscription)}
                     </p>
                 )}
             </div>

@@ -11,6 +11,7 @@ import { Space } from '@components/Space/Space';
 import { StateBlock } from '@components/StateBlock/StateBlock';
 import { Link } from '@cdd-team/router';
 import { BillingSkeleton } from './BillingSkeleton';
+import { CancelModal } from './CancelModal';
 import { CheckoutModal } from './CheckoutModal';
 import { HoursChart } from './HoursChart';
 import { PaymentBanner } from './PaymentBanner';
@@ -34,7 +35,7 @@ export function BillingPage() {
     const [data, setData] = useState<Billing | 'loading' | 'error'>('loading');
     const [attempt, setAttempt] = useState(0);
     const [checkout, setCheckout] = useState<BillingPaidPlan | null>(null);
-    const [, setCanceling] = useState(false);
+    const [canceling, setCanceling] = useState(false);
     const page = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -126,6 +127,18 @@ export function BillingPage() {
                     )}
                 </div>
             </div>
+            {canceling && typeof data === 'object' && (
+                <CancelModal
+                    key="cancel"
+                    subscription={data.subscription}
+                    plans={data.plans}
+                    onClose={() => setCanceling(false)}
+                    onCanceled={(subscription) => {
+                        setCanceling(false);
+                        setData({ ...data, subscription });
+                    }}
+                />
+            )}
             {checkout && (
                 <CheckoutModal
                     key="checkout"
