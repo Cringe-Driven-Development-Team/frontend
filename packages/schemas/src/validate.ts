@@ -558,6 +558,17 @@ export const billingSessionsInput = validator(
     query({ cursor: optional(string({ min: 1, max: 1024 })) }),
 );
 
+/** Query условий покупки: только платный тариф. */
+export const billingQuoteInput = validator(query({ plan: oneOf(['lite', 'pro']) }));
+
+/** Создание платежа: `idempotency_key` — UUID попытки, BFF передаёт его в Go заголовком. */
+export const billingPaymentInput = validator(
+    object({ quote_id: uuid, auto_renew: boolean, idempotency_key: uuid }, 'strict'),
+);
+
+/** Query состояния платежа по его внутреннему ID. */
+export const billingPaymentIdInput = validator(query({ id: uuid }));
+
 /** Команда окружению по ID сессии. */
 export const runtimeSessionInput = validator(object({ sessionId }, 'strict'));
 
