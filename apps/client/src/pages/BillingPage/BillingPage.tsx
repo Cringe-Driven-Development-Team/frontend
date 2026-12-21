@@ -13,6 +13,7 @@ import { Link } from '@cdd-team/router';
 import { BillingSkeleton } from './BillingSkeleton';
 import { CheckoutModal } from './CheckoutModal';
 import { HoursChart } from './HoursChart';
+import { PaymentBanner } from './PaymentBanner';
 import { PlanCard } from './PlanCard';
 import { PlansSection } from './PlansSection';
 import { SessionsSection } from './SessionsSection';
@@ -93,6 +94,14 @@ export function BillingPage() {
                                 Повторить
                             </Button>
                         </StateBlock>
+                    )}
+                    {typeof data === 'object' && data.subscription.latest_payment_id && (
+                        <PaymentBanner
+                            key={`payment-${data.subscription.latest_payment_id}`}
+                            paymentId={data.subscription.latest_payment_id}
+                            onRetry={setCheckout}
+                            onSucceeded={() => setAttempt((current) => current + 1)}
+                        />
                     )}
                     {typeof data === 'object' && (
                         <PlanCard

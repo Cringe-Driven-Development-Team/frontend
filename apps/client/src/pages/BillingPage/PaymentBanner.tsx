@@ -1,0 +1,152 @@
+import { useEffect, useState } from '@cdd-team/react';
+
+import { api } from '@api/bff';
+import { clsx } from '@cdd-team/clsx';
+import type { BillingPaidPlan, BillingPayment } from '@cdd/schemas/types';
+import { Button } from '@components/Button/Button';
+import { Icon } from '@components/Icon/Icon';
+import { PLAN_NAME } from '@modules/billing/format';
+import {
+    PAYMENT_SHOWN_KEY,
+    PAYMENT_STARTED_KEY,
+    paymentNotice,
+    type PaymentNotice,
+} from '@modules/billing/subscription';
+import { showToast } from '@stores/toast';
+import styles from './PaymentBanner.module.css';
+
+/** Интервал и число опросов незавершённого платежа: до минуты. */
+const POLL_MS = 3000;
+const POLL_TIMES = 20;
+
+/** Свойства {@link PaymentBanner}. */
+interface PaymentBannerProps {
+    /** Последний платёж из подписки */
+    paymentId: string;
+    /** «Попробовать снова» после отказа: окно оплаты того же тарифа */
+    onRetry: (plan: BillingPaidPlan) => void;
+    /** Оплата подтверждена: страница перечитывает тариф, квоту и сессии */
+    onSucceeded: () => void;
+}
+
+type Shown = Exclude<PaymentNotice, 'succeeded' | null>;
+
+/** Тексты баннеров по кадрам «Ждём подтверждения банка» и «Оплата не прошла». */
+const TEXT: Record<Shown, { title: string; text: string; error?: true }> = {
+    pending: {
+        title: 'Ждём подтверждения банка',
+        text: 'Обычно это занимает до минуты. Тариф сменится, как только банк подтвердит оплату — страницу можно закрыть.',
+    },
+    continue: {
+        title: 'Оплата не завершена',
+        // сервер сверяет платёж с ЮKassa фоном: сразу после оплаты он ещё может ждать подтверждения
+        text: 'Если вы уже оплатили, тариф сменится в течение минуты. Если нет — продолжите оплату в ЮKassa.',
+    },
+    verification: {
+        title: 'Не удалось получить ответ банка',
+        text: 'Тариф сменится, только если оплата подтвердится.',
+    },
+    failed: {
+        title: 'Оплата не прошла',
+        text: 'Банк отклонил платёж, деньги не списаны. Попробуйте ещё раз или оплатите другой картой.',
+        error: true,
+    },
+};
+
+/**
+ * Состояние последнего платежа над карточкой тарифа. Тариф берётся только с сервера: баннер
+ * лишь объясняет, почему он ещё прежний. Незавершённый платёж опрашивается до минуты; итог, замеченный
+ * при опросе или впервые во вкладке, где начали оплату, показывается один раз.
+ */
+export function PaymentBanner({ paymentId, onRetry, onSucceeded }: PaymentBannerProps) {
+    const [state, setState] = useState<{ payment: BillingPayment; notice: Shown } | null>(null);
+    const [round, setRound] = useState(0);
+    const [waiting, setWaiting] = useState(false);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        let sawPending = false;
+
+        const check = async (left: number) => {
+            let payment: BillingPayment;
+            try {
+                payment = await api('GET', '/api/billing/payment', {
+                    params: { query: { id: paymentId } },
+                    init: { signal: controller.signal },
+                });
+            } catch {
+                // сбой чтения не меняет тариф: баннер остаётся прежним до следующей проверки
+                return;
+            }
+            const started = sessionStorage.getItem(PAYMENT_STARTED_KEY) === paymentId;
+            const shown = sessionStorage.getItem(PAYMENT_SHOWN_KEY) === paymentId;
+            const notice = paymentNotice(payment, started || sawPending, shown);
+            if (notice === 'succeeded') {
+                sessionStorage.setItem(PAYMENT_SHOWN_KEY, paymentId);
+                setState(null);
+                showToast(`Оплата прошла — тариф ${PLAN_NAME[payment.plan]} подключён`);
+                onSucceeded();
+                return;
+            }
+            if (notice === 'failed') sessionStorage.setItem(PAYMENT_SHOWN_KEY, paymentId);
+            setState(notice ? { payment, notice } : null);
+            if (notice === 'pending' || notice === 'continue') {
+                sawPending = true;
+                if (left > 0) {
+                    setWaiting(true);
+                    timer = setTimeout(() => void check(left - 1), POLL_MS);
+                    return;
+                }
+            }
+            setWaiting(false);
+        };
+
+        void check(POLL_TIMES);
+        return () => {
+            controller.abort();
+            clearTimeout(timer);
+        };
+        // onSucceeded меняется при каждом рендере страницы, опрос от него не зависит
+        // oxlint-disable-next-line react-hooks/exhaustive-deps
+    }, [paymentId, round]);
+
+    if (!state) return null;
+    const { payment, notice } = state;
+    const text = TEXT[notice];
+    return (
+        <section
+            className={clsx(styles.banner, text.error && styles.error)}
+            role={text.error ? 'alert' : 'status'}
+        >
+            <Icon key="icon" name={text.error ? 'alert' : 'info'} className={styles.icon} />
+            <div key="body" className={styles.body}>
+                <p key="title" className={styles.title}>
+                    {text.title}
+                </p>
+                <p key="text" className={styles.text}>
+                    {text.text}
+                </p>
+            </div>
+            {notice === 'continue' && payment.confirmation_url && (
+                <Button
+                    key="continue"
+                    variant="secondary"
+                    onClick={() => location.assign(payment.confirmation_url!)}
+                >
+                    Продолжить оплату
+                </Button>
+            )}
+            {notice === 'failed' && (
+                <Button key="retry" variant="secondary" onClick={() => onRetry(payment.plan)}>
+                    Попробовать снова
+                </Button>
+            )}
+            {notice === 'pending' && !waiting && (
+                <Button key="check" variant="secondary" onClick={() => setRound((n) => n + 1)}>
+                    Проверить снова
+                </Button>
+            )}
+        </section>
+    );
+}
