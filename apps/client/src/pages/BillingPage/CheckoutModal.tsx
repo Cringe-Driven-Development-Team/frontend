@@ -202,7 +202,7 @@ export function CheckoutModal({ plan, onClose, onPaymentKnown }: CheckoutModalPr
                         </span>
                     </div>
                     <p key="renewal" className={styles.note}>
-                        {renewalTerms(quote).line}. {quote.cancellation_terms}
+                        {renewalTerms(quote).line}
                     </p>
                     {forfeit && (
                         <p key="forfeit" className={styles.warning}>

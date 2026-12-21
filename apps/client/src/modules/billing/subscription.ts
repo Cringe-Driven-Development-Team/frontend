@@ -21,19 +21,20 @@ export function money(value: BillingMoney): string {
 
 /**
  * Автопродление по условиям покупки и строка о следующем списании: при недоступном
- * автопродлении сервер не даёт даты, и будущее списание не обещается.
+ * автопродлении сервер не даёт даты, и будущее списание не обещается. Условия отмены
+ * сервера говорят об автопродлении, поэтому без него не показываются.
  * @param quote условия покупки
  */
 export function renewalTerms(quote: BillingCheckoutQuote): { autoRenew: boolean; line: string } {
     if (!quote.estimated_next_charge_at) {
         return {
             autoRenew: false,
-            line: 'Без автопродления: через месяц тариф сменится на Free',
+            line: 'Без автопродления: через месяц тариф сменится на Free.',
         };
     }
     return {
         autoRenew: true,
-        line: `Дальше ${money(quote.renewal_amount)} ежемесячно, с ${dayMonth(quote.estimated_next_charge_at)}`,
+        line: `Дальше ${money(quote.renewal_amount)} ежемесячно, с ${dayMonth(quote.estimated_next_charge_at)}. ${quote.cancellation_terms}`,
     };
 }
 
