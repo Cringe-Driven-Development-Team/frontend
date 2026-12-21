@@ -1,6 +1,7 @@
 import type {
     BillingEnvironment,
     BillingPlan,
+    BillingResourceProfile,
     BillingUsage,
     BillingUsageSession,
 } from '@cdd/schemas/types';
@@ -61,9 +62,16 @@ export function filesValue(
  */
 export function resources(usage: BillingUsage): string | null {
     const { environment: env, resource_profile: profile } = usage;
-    const source = env.vcpu_count !== null && env.memory_bytes !== null ? env : profile;
-    if (source.vcpu_count === null || source.memory_bytes === null) return null;
-    return `${source.vcpu_count} vCPU · ${formatFileSize(source.memory_bytes)} памяти`;
+    return profileResources(env.vcpu_count !== null && env.memory_bytes !== null ? env : profile);
+}
+
+/**
+ * Ресурсы профиля «1 vCPU · 2 ГБ памяти»; без данных — `null`.
+ * @param profile число vCPU и память в байтах
+ */
+export function profileResources(profile: BillingResourceProfile): string | null {
+    if (profile.vcpu_count === null || profile.memory_bytes === null) return null;
+    return `${profile.vcpu_count} vCPU · ${formatFileSize(profile.memory_bytes)} памяти`;
 }
 
 /** Название тарифа. */

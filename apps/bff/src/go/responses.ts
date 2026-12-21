@@ -32,6 +32,10 @@ import type { NotebookReaders, PublicLink } from '@cdd/schemas/types';
 
 import type {
     AuthResponse,
+    BillingCheckoutQuote,
+    BillingPayment,
+    BillingPlans,
+    BillingSubscription,
     BillingUsage,
     BillingUsageSessionsPage,
     Comment,
@@ -470,6 +474,67 @@ export const billingUsageResponse: Validator<BillingUsage> = validator(
             workspace_available_bytes: bytes,
         }),
         resource_profile: object({ vcpu_count: vcpu, memory_bytes: memory }),
+    }),
+);
+
+const money = object({ amount_minor: int({ min: 0 }), currency: oneOf(['RUB']) });
+const paidPlan = oneOf(['lite', 'pro']);
+
+/** Каталог тарифов. */
+export const billingPlansResponse: Validator<BillingPlans> = validator(
+    object({
+        items: array(
+            object({
+                id: oneOf(['free', 'lite', 'pro']),
+                name: string(),
+                monthly_price: money,
+                limit_seconds: int({ min: 1 }),
+                resource_profile: object({ vcpu_count: vcpu, memory_bytes: memory }),
+            }),
+        ),
+    }),
+);
+
+/** Действующая подписка владельца. */
+export const billingSubscriptionResponse: Validator<BillingSubscription> = validator(
+    object({
+        plan: oneOf(['free', 'lite', 'pro']),
+        period_start: datetime,
+        period_end: datetime,
+        paid_until: nullable(datetime),
+        renewal_status: oneOf(['off', 'scheduled', 'processing', 'canceled', 'failed']),
+        next_charge_at: nullable(datetime),
+        latest_payment_id: nullable(uuid),
+    }),
+);
+
+/** Условия перед оплатой. */
+export const billingQuoteResponse: Validator<BillingCheckoutQuote> = validator(
+    object({
+        id: uuid,
+        plan: paidPlan,
+        limit_seconds: int({ min: 1 }),
+        amount_due: money,
+        renewal_amount: money,
+        estimated_next_charge_at: nullable(datetime),
+        expires_at: datetime,
+        cancellation_terms: string(),
+        replaces_plan: nullable(paidPlan),
+        replaces_period_end: nullable(datetime),
+        forfeited_seconds: int({ min: 0 }),
+    }),
+);
+
+/** Платёж владельца. */
+export const billingPaymentResponse: Validator<BillingPayment> = validator(
+    object({
+        id: uuid,
+        kind: oneOf(['purchase', 'renewal']),
+        plan: paidPlan,
+        amount: money,
+        status: oneOf(['pending', 'verification_required', 'succeeded', 'canceled', 'failed']),
+        // клиент открывает адрес через location.assign: только https, без javascript: и пр.
+        confirmation_url: nullable(string({ pattern: /^https:\/\/\S+$/ })),
     }),
 );
 

@@ -1,4 +1,10 @@
 import type {
+    BillingCheckoutQuote,
+    BillingCreatePayment,
+    BillingPaidPlan,
+    BillingPayment,
+    BillingPlans,
+    BillingSubscription,
     BillingUsage,
     BillingUsageSessionsPage,
     AddNotebookCellRequest,
@@ -53,7 +59,11 @@ import {
     acceptedResponse,
     activeRuntimeSessionResponse,
     authResponse,
+    billingPaymentResponse,
+    billingPlansResponse,
+    billingQuoteResponse,
     billingSessionsResponse,
+    billingSubscriptionResponse,
     billingUsageResponse,
     cellChangeResponse,
     commentPageResponse,
@@ -170,6 +180,13 @@ export type Go = {
     touchRuntimeSession(id: string): Promise<{ accepted: true }>;
     getBillingUsage(): Promise<BillingUsage>;
     listBillingSessions(cursor?: string): Promise<BillingUsageSessionsPage>;
+    getBillingPlans(): Promise<BillingPlans>;
+    getBillingSubscription(): Promise<BillingSubscription>;
+    getBillingQuote(plan: BillingPaidPlan): Promise<BillingCheckoutQuote>;
+    /** `key` — UUID попытки: повтор с тем же ключом возвращает тот же платёж */
+    createBillingPayment(body: BillingCreatePayment, key: string): Promise<BillingPayment>;
+    getBillingPayment(id: string): Promise<BillingPayment>;
+    cancelBillingRenewal(): Promise<BillingSubscription>;
     getOnlineConfAccess(): Promise<void>;
     listOnlineConfKeys(
         query: OnlineConfPaths['/admin/keys']['GET']['params']['query'],
@@ -716,6 +733,61 @@ export function createGo(session: Session): Go {
                 ),
                 [200],
                 billingSessionsResponse,
+            ),
+        getBillingPlans: async () =>
+            unwrap(
+                await call((init) => workspaceRequest('GET', '/billing/plans', { init })),
+                [200],
+                billingPlansResponse,
+            ),
+        getBillingSubscription: async () =>
+            unwrap(
+                await call((init) => workspaceRequest('GET', '/billing/subscription', { init })),
+                [200],
+                billingSubscriptionResponse,
+            ),
+        getBillingQuote: async (plan) =>
+            unwrap(
+                await call((init) =>
+                    workspaceRequest('GET', '/billing/plans/{plan}/quote', {
+                        params: { path: { plan } },
+                        init,
+                    }),
+                ),
+                [200],
+                billingQuoteResponse,
+            ),
+        createBillingPayment: async (body, key) =>
+            unwrap(
+                await call((init) =>
+                    workspaceRequest('POST', '/billing/payments', {
+                        params: { header: { 'Idempotency-Key': key } },
+                        contentType: 'application/json',
+                        body,
+                        init,
+                    }),
+                ),
+                [200, 201],
+                billingPaymentResponse,
+            ),
+        getBillingPayment: async (id) =>
+            unwrap(
+                await call((init) =>
+                    workspaceRequest('GET', '/billing/payments/{payment_id}', {
+                        params: { path: { payment_id: id } },
+                        init,
+                    }),
+                ),
+                [200],
+                billingPaymentResponse,
+            ),
+        cancelBillingRenewal: async () =>
+            unwrap(
+                await call((init) =>
+                    workspaceRequest('DELETE', '/billing/subscription/renewal', { init }),
+                ),
+                [200],
+                billingSubscriptionResponse,
             ),
         getOnlineConfAccess: async () => {
             unwrap(

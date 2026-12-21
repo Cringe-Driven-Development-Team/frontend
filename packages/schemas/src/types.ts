@@ -495,6 +495,92 @@ export interface BillingUsageSession {
     billable_seconds_in_period: number;
 }
 
+/** Платный тариф: покупается и продлевается. */
+export type BillingPaidPlan = 'lite' | 'pro';
+
+/** Сумма в копейках. */
+export interface BillingMoney {
+    amount_minor: number;
+    currency: 'RUB';
+}
+
+/** Тариф каталога: цена в месяц, лимит исполнения в секундах и ресурсы. */
+export interface BillingCatalogPlan {
+    id: BillingPlan;
+    name: string;
+    monthly_price: BillingMoney;
+    limit_seconds: number;
+    resource_profile: BillingResourceProfile;
+}
+
+/** Каталог в порядке Free, Lite, Pro. */
+export interface BillingPlans {
+    items: BillingCatalogPlan[];
+}
+
+/** Условия перед оплатой, привязанные к владельцу; действуют до `expires_at`. */
+export interface BillingCheckoutQuote {
+    id: string;
+    plan: BillingPaidPlan;
+    limit_seconds: number;
+    amount_due: BillingMoney;
+    /** Не показывать как будущее списание при `estimated_next_charge_at: null` */
+    renewal_amount: BillingMoney;
+    /** `null` — автопродление недоступно */
+    estimated_next_charge_at: string | null;
+    expires_at: string;
+    cancellation_terms: string;
+    /** Заменяемый платный тариф; `null` при покупке с Free */
+    replaces_plan: BillingPaidPlan | null;
+    replaces_period_end: string | null;
+    /** Сгорающий остаток заменяемого периода в секундах */
+    forfeited_seconds: number;
+}
+
+/** Создание платежа по предложению; `auto_renew` — явное согласие на ежемесячные списания. */
+export interface BillingCreatePayment {
+    quote_id: string;
+    auto_renew: boolean;
+}
+
+/** Платёж владельца; `confirmation_url` — только у ожидающей покупки, требующей действия. */
+export interface BillingPayment {
+    id: string;
+    kind: 'purchase' | 'renewal';
+    plan: BillingPaidPlan;
+    amount: BillingMoney;
+    status: 'pending' | 'verification_required' | 'succeeded' | 'canceled' | 'failed';
+    confirmation_url: string | null;
+}
+
+/** Действующая подписка; `next_charge_at` не `null` только при `scheduled`. */
+export interface BillingSubscription {
+    plan: BillingPlan;
+    period_start: string;
+    period_end: string;
+    /** Конец оплаченного доступа; для Free `null` */
+    paid_until: string | null;
+    renewal_status: 'off' | 'scheduled' | 'processing' | 'canceled' | 'failed';
+    next_charge_at: string | null;
+    /** Последний платёж, включая продление; незавершённый имеет приоритет */
+    latest_payment_id: string | null;
+}
+
+/** Машинный код `409` операций оплаты. */
+export type BillingConflictCode =
+    | 'billing_quote_stale'
+    | 'billing_plan_unavailable'
+    | 'billing_payment_in_progress'
+    | 'billing_idempotency_conflict'
+    | 'billing_recurring_unavailable';
+
+/** Тело `409` операций оплаты. */
+export interface BillingConflict {
+    code: BillingConflictCode;
+    message: string;
+    request_id?: string;
+}
+
 /** Страница истории сессий от новых к старым. */
 export interface BillingUsageSessionsPage {
     items: BillingUsageSession[];
@@ -631,6 +717,7 @@ type RuntimeId = { id: string };
 type CellPath = Id & { cell_id: string };
 type CommentPath = CellPath & { comment_id: number };
 type IfMatch = { 'If-Match': string };
+type BillingErrors = Errors<401 | 403 | 500 | 503 | 504, Error>;
 type RuntimeErrors = Errors<400 | 401 | 403 | 404 | 500, Error> & { 503: RuntimeError };
 type RuntimeConflictErrors = RuntimeErrors & { 409: RuntimeError };
 
@@ -887,6 +974,40 @@ export type WorkspacePaths = {
                 Error
             >;
         };
+    };
+    '/billing/plans': {
+        GET: { responses: { 200: BillingPlans } & BillingErrors };
+    };
+    '/billing/subscription': {
+        GET: { responses: { 200: BillingSubscription } & BillingErrors };
+    };
+    '/billing/plans/{plan}/quote': {
+        GET: {
+            params: { path: { plan: BillingPaidPlan } };
+            responses: { 200: BillingCheckoutQuote; 409: BillingConflict } & BillingErrors &
+                Errors<400, Error>;
+        };
+    };
+    '/billing/payments': {
+        POST: {
+            params: { header: { 'Idempotency-Key': string } };
+            body: Json<BillingCreatePayment>;
+            responses: {
+                200: BillingPayment;
+                201: BillingPayment;
+                409: BillingConflict;
+            } & BillingErrors &
+                Errors<400 | 404, Error>;
+        };
+    };
+    '/billing/payments/{payment_id}': {
+        GET: {
+            params: { path: { payment_id: string } };
+            responses: { 200: BillingPayment } & BillingErrors & Errors<400 | 404, Error>;
+        };
+    };
+    '/billing/subscription/renewal': {
+        DELETE: { responses: { 200: BillingSubscription } & BillingErrors };
     };
     '/runtime-sessions/active': {
         GET: { responses: { 200: { active_session: RuntimeSession | null } } & RuntimeErrors };
