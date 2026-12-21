@@ -82,3 +82,11 @@ test('GET /api/billing/quote?plan=free — 400', async () => {
     expect(res.status).toBe(400);
     expect(calls).toHaveLength(0);
 });
+
+test('GET /api/billing/plans не кэшируется', async () => {
+    answer = () => Response.json({ plans: [] });
+    const res = await fetch(new URL('/api/billing/plans', bff.url), {
+        headers: { Cookie: auth, Origin: ORIGIN, 'X-CSRF': '1' },
+    });
+    expect(res.headers.get('Cache-Control')).toContain('no-store');
+});

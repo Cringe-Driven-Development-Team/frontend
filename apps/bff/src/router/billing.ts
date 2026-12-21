@@ -30,6 +30,7 @@ export const billing = [
         method: 'GET',
         path: '/api/billing/plans',
         access: 'authed',
+        noStore: true,
         handle: ({ go }) => go.getBillingPlans(),
     }),
     route({

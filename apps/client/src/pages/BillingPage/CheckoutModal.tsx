@@ -41,7 +41,7 @@ const retryable = (error: unknown): boolean =>
  * на условия: повторы после сбоя и двойной клик не создают второй платёж.
  */
 export function CheckoutModal({ plan, onClose, onPaymentKnown }: CheckoutModalProps) {
-    const [quote, setQuote] = useState<Quote | 'loading' | 'error'>('loading');
+    const [quote, setQuote] = useState<Quote | 'loading' | 'error' | 'unavailable'>('loading');
     const [attempt, setAttempt] = useState(0);
     const [paying, setPaying] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -49,6 +49,15 @@ export function CheckoutModal({ plan, onClose, onPaymentKnown }: CheckoutModalPr
     const key = useRef('');
     // состояние paying блокирует кнопку только после перерисовки; второй клик двойного приходит раньше
     const busyRef = useRef(false);
+    // ожидание ссылки идёт до 15 с: ушедшего со страницы пользователя не уводим в ЮKassa
+    const aliveRef = useRef(true);
+
+    useEffect(() => {
+        aliveRef.current = true;
+        return () => {
+            aliveRef.current = false;
+        };
+    }, []);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -62,8 +71,14 @@ export function CheckoutModal({ plan, onClose, onPaymentKnown }: CheckoutModalPr
                 setForfeit(forfeitWarning(next, new Date()));
                 setQuote(next);
             },
-            () => {
-                if (!controller.signal.aborted) setQuote('error');
+            (e: unknown) => {
+                if (controller.signal.aborted) return;
+                // тариф уже куплен в другой вкладке: повтор даст тот же ответ
+                setQuote(
+                    isBffError(e) && e.appCode === 'billing_plan_unavailable'
+                        ? 'unavailable'
+                        : 'error',
+                );
             },
         );
         return () => controller.abort();
@@ -94,10 +109,12 @@ export function CheckoutModal({ plan, onClose, onPaymentKnown }: CheckoutModalPr
             for (let i = 0; i < CONFIRMATION_WAIT_S; i++) {
                 if (payment.confirmation_url || payment.status !== 'pending') break;
                 await new Promise((resolve) => setTimeout(resolve, 1000));
+                if (!aliveRef.current) return;
                 payment = await api('GET', '/api/billing/payment', {
                     params: { query: { id: payment.id } },
                 });
             }
+            if (!aliveRef.current) return;
             if (payment.confirmation_url) {
                 // кнопка остаётся заблокированной до ухода со страницы
                 location.assign(payment.confirmation_url);
@@ -129,6 +146,11 @@ export function CheckoutModal({ plan, onClose, onPaymentKnown }: CheckoutModalPr
         }
     };
 
+    const close = () => {
+        onClose();
+        if (quote === 'unavailable') onPaymentKnown();
+    };
+
     const name = PLAN_NAME[plan];
     return (
         <Modal
@@ -136,7 +158,7 @@ export function CheckoutModal({ plan, onClose, onPaymentKnown }: CheckoutModalPr
             description={`${name} начнёт действовать сразу после оплаты, квота посчитается заново.`}
             initialFocusId={PAY_ID}
             locked={paying}
-            onClose={onClose}
+            onClose={close}
         >
             {quote === 'loading' && (
                 <div key="skeleton" className={styles.terms} aria-busy="true">
@@ -156,6 +178,11 @@ export function CheckoutModal({ plan, onClose, onPaymentKnown }: CheckoutModalPr
                     >
                         Повторить
                     </button>
+                </p>
+            )}
+            {quote === 'unavailable' && (
+                <p key="quote-unavailable" className={styles.error} role="alert">
+                    Этот тариф сейчас нельзя купить.
                 </p>
             )}
             {typeof quote === 'object' && (
@@ -190,7 +217,7 @@ export function CheckoutModal({ plan, onClose, onPaymentKnown }: CheckoutModalPr
                 </p>
             )}
             <div key="actions" className={styles.actions}>
-                <Button key="cancel" variant="secondary" disabled={paying} onClick={onClose}>
+                <Button key="cancel" variant="secondary" disabled={paying} onClick={close}>
                     Отмена
                 </Button>
                 <Button
