@@ -11,6 +11,7 @@ import { Space } from '@components/Space/Space';
 import { StateBlock } from '@components/StateBlock/StateBlock';
 import { Link } from '@cdd-team/router';
 import { BillingSkeleton } from './BillingSkeleton';
+import { CheckoutModal } from './CheckoutModal';
 import { HoursChart } from './HoursChart';
 import { PlanCard } from './PlanCard';
 import { PlansSection } from './PlansSection';
@@ -31,7 +32,7 @@ type Billing = {
 export function BillingPage() {
     const [data, setData] = useState<Billing | 'loading' | 'error'>('loading');
     const [attempt, setAttempt] = useState(0);
-    const [, setCheckout] = useState<BillingPaidPlan | null>(null);
+    const [checkout, setCheckout] = useState<BillingPaidPlan | null>(null);
     const [, setCanceling] = useState(false);
     const page = useRef<HTMLDivElement>(null);
 
@@ -116,6 +117,14 @@ export function BillingPage() {
                     )}
                 </div>
             </div>
+            {checkout && (
+                <CheckoutModal
+                    key="checkout"
+                    plan={checkout}
+                    onClose={() => setCheckout(null)}
+                    onPaymentKnown={() => setAttempt((current) => current + 1)}
+                />
+            )}
         </div>
     );
 }
