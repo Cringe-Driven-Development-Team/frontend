@@ -101,7 +101,7 @@ export function BillingPage() {
                             key={`payment-${data.subscription.latest_payment_id}`}
                             paymentId={data.subscription.latest_payment_id}
                             onRetry={setCheckout}
-                            onSucceeded={() => setAttempt((current) => current + 1)}
+                            onSettled={() => setAttempt((current) => current + 1)}
                         />
                     )}
                     {typeof data === 'object' && (

@@ -25,8 +25,8 @@ interface PaymentBannerProps {
     paymentId: string;
     /** «Попробовать снова» после отказа: окно оплаты того же тарифа */
     onRetry: (plan: BillingPaidPlan) => void;
-    /** Оплата подтверждена: страница перечитывает тариф, квоту и сессии */
-    onSucceeded: () => void;
+    /** Платёж завершился (успех или отказ, в том числе продление): страница перечитывает подписку */
+    onSettled: () => void;
 }
 
 type Shown = Exclude<PaymentNotice, 'succeeded' | null>;
@@ -58,7 +58,7 @@ const TEXT: Record<Shown, { title: string; text: string; error?: true }> = {
  * лишь объясняет, почему он ещё прежний. Незавершённый платёж опрашивается до минуты; итог, замеченный
  * при опросе или впервые во вкладке, где начали оплату, показывается один раз.
  */
-export function PaymentBanner({ paymentId, onRetry, onSucceeded }: PaymentBannerProps) {
+export function PaymentBanner({ paymentId, onRetry, onSettled }: PaymentBannerProps) {
     const [state, setState] = useState<{ payment: BillingPayment; notice: Shown } | null>(null);
     const [round, setRound] = useState(0);
     const [waiting, setWaiting] = useState(false);
@@ -76,7 +76,10 @@ export function PaymentBanner({ paymentId, onRetry, onSucceeded }: PaymentBanner
                     init: { signal: controller.signal },
                 });
             } catch {
-                // сбой чтения не меняет тариф: баннер остаётся прежним до следующей проверки
+                if (controller.signal.aborted) return;
+                // сбой чтения не меняет тариф: баннер прежний, опрос продолжается в пределах лимита
+                if (left > 0) timer = setTimeout(() => void check(left - 1), POLL_MS);
+                else setWaiting(false);
                 return;
             }
             const started = sessionStorage.getItem(PAYMENT_STARTED_KEY) === paymentId;
@@ -85,13 +88,17 @@ export function PaymentBanner({ paymentId, onRetry, onSucceeded }: PaymentBanner
             if (notice === 'succeeded') {
                 sessionStorage.setItem(PAYMENT_SHOWN_KEY, paymentId);
                 setState(null);
-                showToast(`Оплата прошла — тариф ${PLAN_NAME[payment.plan]} подключён`);
-                onSucceeded();
+                if (payment.kind === 'purchase') {
+                    showToast(`Оплата прошла — тариф ${PLAN_NAME[payment.plan]} подключён`);
+                }
+                onSettled();
                 return;
             }
             if (notice === 'failed') sessionStorage.setItem(PAYMENT_SHOWN_KEY, paymentId);
             setState(notice ? { payment, notice } : null);
-            if (notice === 'pending' || notice === 'continue') {
+            // продление идёт без баннера, но его итог меняет подписку: «Идёт продление» снимается
+            if (payment.status !== 'pending' && sawPending) onSettled();
+            if (payment.status === 'pending') {
                 sawPending = true;
                 if (left > 0) {
                     setWaiting(true);
@@ -107,7 +114,7 @@ export function PaymentBanner({ paymentId, onRetry, onSucceeded }: PaymentBanner
             controller.abort();
             clearTimeout(timer);
         };
-        // onSucceeded меняется при каждом рендере страницы, опрос от него не зависит
+        // onSettled меняется при каждом рендере страницы, опрос от него не зависит
         // oxlint-disable-next-line react-hooks/exhaustive-deps
     }, [paymentId, round]);
 
