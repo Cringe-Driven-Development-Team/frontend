@@ -98,6 +98,12 @@ export function PaymentBanner({ paymentId, refresh, onRetry, onSettled }: Paymen
                 return;
             }
             if (notice === 'failed') sessionStorage.setItem(PAYMENT_SHOWN_KEY, paymentId);
+            // успех без тоста, впервые замеченный во вкладке: подписка, прочитанная параллельно,
+            // могла опередить подтверждение — страница перечитывает её один раз
+            if (payment.status === 'succeeded' && !shown) {
+                sessionStorage.setItem(PAYMENT_SHOWN_KEY, paymentId);
+                onSettled();
+            }
             setState(notice ? { payment, notice } : null);
             // продление идёт без баннера, но его итог меняет подписку: «Идёт продление» снимается
             if (payment.status !== 'pending' && sawPending) onSettled();
