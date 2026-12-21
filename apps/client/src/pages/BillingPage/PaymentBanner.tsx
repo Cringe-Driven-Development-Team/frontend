@@ -121,6 +121,9 @@ export function PaymentBanner({ paymentId, onRetry, onSettled }: PaymentBannerPr
     if (!state) return null;
     const { payment, notice } = state;
     const text = TEXT[notice];
+    // тариф платежа может отличаться от действующего: «Оплата Pro не завершена» при подключённом Lite
+    const title =
+        notice === 'continue' ? `Оплата ${PLAN_NAME[payment.plan]} не завершена` : text.title;
     return (
         <section
             className={clsx(styles.banner, text.error && styles.error)}
@@ -129,7 +132,7 @@ export function PaymentBanner({ paymentId, onRetry, onSettled }: PaymentBannerPr
             <Icon key="icon" name={text.error ? 'alert' : 'info'} className={styles.icon} />
             <div key="body" className={styles.body}>
                 <p key="title" className={styles.title}>
-                    {text.title}
+                    {title}
                 </p>
                 <p key="text" className={styles.text}>
                     {text.text}
@@ -139,18 +142,29 @@ export function PaymentBanner({ paymentId, onRetry, onSettled }: PaymentBannerPr
                 <Button
                     key="continue"
                     variant="secondary"
+                    className={styles.action}
                     onClick={() => location.assign(payment.confirmation_url!)}
                 >
                     Продолжить оплату
                 </Button>
             )}
             {notice === 'failed' && (
-                <Button key="retry" variant="secondary" onClick={() => onRetry(payment.plan)}>
+                <Button
+                    key="retry"
+                    variant="secondary"
+                    className={styles.action}
+                    onClick={() => onRetry(payment.plan)}
+                >
                     Попробовать снова
                 </Button>
             )}
             {notice === 'pending' && !waiting && (
-                <Button key="check" variant="secondary" onClick={() => setRound((n) => n + 1)}>
+                <Button
+                    key="check"
+                    variant="secondary"
+                    className={styles.action}
+                    onClick={() => setRound((n) => n + 1)}
+                >
                     Проверить снова
                 </Button>
             )}

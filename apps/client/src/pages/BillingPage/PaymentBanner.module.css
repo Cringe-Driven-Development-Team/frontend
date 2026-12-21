@@ -8,8 +8,10 @@
     background: var(--color-glass);
     backdrop-filter: blur(20px);
 
+    /* иконка — своя колонка, текст и кнопка — под ней друг под другом, кнопка выровнена по тексту */
     @media (max-width: 860px) {
-        flex-wrap: wrap;
+        display: grid;
+        grid-template-columns: auto 1fr;
         padding: 16px;
     }
 }
@@ -26,7 +28,6 @@
 }
 
 .body {
-    /* основа ширины переносит кнопку на новую строку вместо сжатия текста в колонку */
     flex: 1 1 220px;
     min-width: 0;
     display: flex;
@@ -41,4 +42,11 @@
 .text {
     font: var(--font-caption);
     color: var(--color-text-secondary);
+}
+
+.action {
+    @media (max-width: 860px) {
+        grid-column: 2;
+        justify-self: start;
+    }
 }
