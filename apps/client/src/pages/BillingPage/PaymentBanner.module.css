@@ -26,7 +26,8 @@
 }
 
 .body {
-    flex: 1;
+    /* основа ширины переносит кнопку на новую строку вместо сжатия текста в колонку */
+    flex: 1 1 220px;
     min-width: 0;
     display: flex;
     flex-direction: column;

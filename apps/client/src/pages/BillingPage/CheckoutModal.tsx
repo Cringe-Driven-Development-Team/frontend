@@ -47,6 +47,8 @@ export function CheckoutModal({ plan, onClose, onPaymentKnown }: CheckoutModalPr
     const [error, setError] = useState<string | null>(null);
     const [forfeit, setForfeit] = useState<string | null>(null);
     const key = useRef('');
+    // состояние paying блокирует кнопку только после перерисовки; второй клик двойного приходит раньше
+    const busyRef = useRef(false);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -78,6 +80,8 @@ export function CheckoutModal({ plan, onClose, onPaymentKnown }: CheckoutModalPr
         });
 
     const pay = async (current: Quote) => {
+        if (busyRef.current) return;
+        busyRef.current = true;
         setPaying(true);
         setError(null);
         try {
@@ -102,6 +106,7 @@ export function CheckoutModal({ plan, onClose, onPaymentKnown }: CheckoutModalPr
             onClose();
             onPaymentKnown();
         } catch (e) {
+            busyRef.current = false;
             setPaying(false);
             const code = isBffError(e) ? e.appCode : undefined;
             if (code === 'billing_quote_stale') {
