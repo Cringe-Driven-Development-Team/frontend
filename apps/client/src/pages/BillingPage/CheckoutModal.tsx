@@ -202,9 +202,7 @@ export function CheckoutModal({ plan, onClose, onPaymentKnown }: CheckoutModalPr
                         </span>
                     </div>
                     <p key="renewal" className={styles.note}>
-                        {renewalTerms(quote).line}.
-                        {/* условия отмены говорят об автопродлении: без него они противоречат строке выше */}
-                        {renewalTerms(quote).autoRenew && ` ${quote.cancellation_terms}`}
+                        {renewalTerms(quote).line}
                     </p>
                     {forfeit && (
                         <p key="forfeit" className={styles.warning}>
