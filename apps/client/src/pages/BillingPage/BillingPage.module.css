@@ -365,3 +365,74 @@
 .forward {
     transform: rotate(180deg);
 }
+
+.plans {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+
+    @media (max-width: 860px) {
+        grid-template-columns: 1fr;
+    }
+}
+
+.planOption {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 20px;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-surface);
+}
+
+.planCurrent {
+    border-color: var(--color-primary);
+    background: var(--color-primary-soft);
+}
+
+.planOptionHead {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font: var(--font-body-accent);
+}
+
+.planBadge {
+    font: var(--font-caption);
+    color: var(--color-primary-text);
+}
+
+.planPrice {
+    font: var(--font-title);
+    letter-spacing: var(--tracking-title);
+}
+
+.planUnit {
+    margin-left: 4px;
+    font: var(--font-caption);
+    color: var(--color-text-secondary);
+}
+
+.planLimits {
+    flex: 1;
+    font: var(--font-body);
+    color: var(--color-text-secondary);
+}
+
+.planFrom {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.planHead {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+}
