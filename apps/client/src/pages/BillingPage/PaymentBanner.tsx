@@ -23,6 +23,8 @@ const POLL_TIMES = 20;
 interface PaymentBannerProps {
     /** Последний платёж из подписки */
     paymentId: string;
+    /** Номер возврата на вкладку: со сменой платёж проверяется и опрашивается заново */
+    refresh: number;
     /** «Попробовать снова» после отказа: окно оплаты того же тарифа */
     onRetry: (plan: BillingPaidPlan) => void;
     /** Платёж завершился (успех или отказ, в том числе продление): страница перечитывает подписку */
@@ -55,10 +57,11 @@ const TEXT: Record<Shown, { title: string; text: string; error?: true }> = {
 
 /**
  * Состояние последнего платежа над карточкой тарифа. Тариф берётся только с сервера: баннер
- * лишь объясняет, почему он ещё прежний. Незавершённый платёж опрашивается до минуты; итог, замеченный
- * при опросе или впервые во вкладке, где начали оплату, показывается один раз.
+ * лишь объясняет, почему он ещё прежний. Незавершённый платёж опрашивается до минуты, заново — при
+ * возврате на вкладку; итог, замеченный при опросе или впервые во вкладке, где начали оплату,
+ * показывается один раз.
  */
-export function PaymentBanner({ paymentId, onRetry, onSettled }: PaymentBannerProps) {
+export function PaymentBanner({ paymentId, refresh, onRetry, onSettled }: PaymentBannerProps) {
     const [state, setState] = useState<{ payment: BillingPayment; notice: Shown } | null>(null);
     const [round, setRound] = useState(0);
     const [waiting, setWaiting] = useState(false);
@@ -95,6 +98,12 @@ export function PaymentBanner({ paymentId, onRetry, onSettled }: PaymentBannerPr
                 return;
             }
             if (notice === 'failed') sessionStorage.setItem(PAYMENT_SHOWN_KEY, paymentId);
+            // успех без тоста, впервые замеченный во вкладке: подписка, прочитанная параллельно,
+            // могла опередить подтверждение — страница перечитывает её один раз
+            if (payment.status === 'succeeded' && !shown) {
+                sessionStorage.setItem(PAYMENT_SHOWN_KEY, paymentId);
+                onSettled();
+            }
             setState(notice ? { payment, notice } : null);
             // продление идёт без баннера, но его итог меняет подписку: «Идёт продление» снимается
             if (payment.status !== 'pending' && sawPending) onSettled();
@@ -116,11 +125,14 @@ export function PaymentBanner({ paymentId, onRetry, onSettled }: PaymentBannerPr
         };
         // onSettled меняется при каждом рендере страницы, опрос от него не зависит
         // oxlint-disable-next-line react-hooks/exhaustive-deps
-    }, [paymentId, round]);
+    }, [paymentId, round, refresh]);
 
     if (!state) return null;
     const { payment, notice } = state;
     const text = TEXT[notice];
+    // тариф платежа может отличаться от действующего: «Оплата Pro не завершена» при подключённом Lite
+    const title =
+        notice === 'continue' ? `Оплата ${PLAN_NAME[payment.plan]} не завершена` : text.title;
     return (
         <section
             className={clsx(styles.banner, text.error && styles.error)}
@@ -129,7 +141,7 @@ export function PaymentBanner({ paymentId, onRetry, onSettled }: PaymentBannerPr
             <Icon key="icon" name={text.error ? 'alert' : 'info'} className={styles.icon} />
             <div key="body" className={styles.body}>
                 <p key="title" className={styles.title}>
-                    {text.title}
+                    {title}
                 </p>
                 <p key="text" className={styles.text}>
                     {text.text}
@@ -139,18 +151,29 @@ export function PaymentBanner({ paymentId, onRetry, onSettled }: PaymentBannerPr
                 <Button
                     key="continue"
                     variant="secondary"
+                    className={styles.action}
                     onClick={() => location.assign(payment.confirmation_url!)}
                 >
                     Продолжить оплату
                 </Button>
             )}
             {notice === 'failed' && (
-                <Button key="retry" variant="secondary" onClick={() => onRetry(payment.plan)}>
+                <Button
+                    key="retry"
+                    variant="secondary"
+                    className={styles.action}
+                    onClick={() => onRetry(payment.plan)}
+                >
                     Попробовать снова
                 </Button>
             )}
             {notice === 'pending' && !waiting && (
-                <Button key="check" variant="secondary" onClick={() => setRound((n) => n + 1)}>
+                <Button
+                    key="check"
+                    variant="secondary"
+                    className={styles.action}
+                    onClick={() => setRound((n) => n + 1)}
+                >
                     Проверить снова
                 </Button>
             )}

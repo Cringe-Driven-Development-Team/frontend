@@ -16,7 +16,7 @@ import styles from './CheckoutModal.module.css';
 
 type Quote = Output<'/api/billing/quote', 'GET'>;
 
-const PAY_ID = 'checkout-pay';
+const CANCEL_ID = 'checkout-cancel';
 /** Сколько секунд окно ждёт ссылку ЮKassa; дальше состояние показывает баннер страницы. */
 const CONFIRMATION_WAIT_S = 15;
 
@@ -156,7 +156,7 @@ export function CheckoutModal({ plan, onClose, onPaymentKnown }: CheckoutModalPr
         <Modal
             title={`Перейти на ${name}?`}
             description={`${name} начнёт действовать сразу после оплаты, квота посчитается заново.`}
-            initialFocusId={PAY_ID}
+            initialFocusId={CANCEL_ID}
             locked={paying}
             onClose={close}
         >
@@ -217,12 +217,17 @@ export function CheckoutModal({ plan, onClose, onPaymentKnown }: CheckoutModalPr
                 </p>
             )}
             <div key="actions" className={styles.actions}>
-                <Button key="cancel" variant="secondary" disabled={paying} onClick={close}>
+                <Button
+                    key="cancel"
+                    id={CANCEL_ID}
+                    variant="secondary"
+                    disabled={paying}
+                    onClick={close}
+                >
                     Отмена
                 </Button>
                 <Button
                     key="pay"
-                    id={PAY_ID}
                     loading={paying}
                     disabled={paying || typeof quote !== 'object'}
                     onClick={() => typeof quote === 'object' && pay(quote)}
