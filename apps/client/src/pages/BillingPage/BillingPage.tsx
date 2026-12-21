@@ -34,6 +34,8 @@ type Billing = {
 export function BillingPage() {
     const [data, setData] = useState<Billing | 'loading' | 'error'>('loading');
     const [attempt, setAttempt] = useState(0);
+    // возвраты на вкладку: перечитывают страницу и заново проверяют платёж в баннере
+    const [returns, setReturns] = useState(0);
     const [checkout, setCheckout] = useState<BillingPaidPlan | null>(null);
     const [canceling, setCanceling] = useState(false);
     const page = useRef<HTMLDivElement>(null);
@@ -48,11 +50,22 @@ export function BillingPage() {
         ]).then(
             ([usage, subscription, plans]) => setData({ usage, subscription, plans: plans.items }),
             () => {
-                if (!controller.signal.aborted) setData('error');
+                // сбой перечитывания оставляет прежние данные, ошибка — только вместо первой загрузки
+                if (!controller.signal.aborted)
+                    setData((current) => (typeof current === 'object' ? current : 'error'));
             },
         );
         return () => controller.abort();
-    }, [attempt]);
+    }, [attempt, returns]);
+
+    // оплата могла завершиться, пока вкладка была скрыта: в ЮKassa, в другой вкладке, позже минуты опроса
+    useEffect(() => {
+        const reread = () => {
+            if (document.visibilityState === 'visible') setReturns((current) => current + 1);
+        };
+        document.addEventListener('visibilitychange', reread);
+        return () => document.removeEventListener('visibilitychange', reread);
+    }, []);
 
     const retry = () => {
         setData('loading');
@@ -100,6 +113,7 @@ export function BillingPage() {
                         <PaymentBanner
                             key={`payment-${data.subscription.latest_payment_id}`}
                             paymentId={data.subscription.latest_payment_id}
+                            refresh={returns}
                             onRetry={setCheckout}
                             onSettled={() => setAttempt((current) => current + 1)}
                         />

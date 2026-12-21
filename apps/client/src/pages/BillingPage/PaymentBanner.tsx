@@ -23,6 +23,8 @@ const POLL_TIMES = 20;
 interface PaymentBannerProps {
     /** Последний платёж из подписки */
     paymentId: string;
+    /** Номер возврата на вкладку: со сменой платёж проверяется и опрашивается заново */
+    refresh: number;
     /** «Попробовать снова» после отказа: окно оплаты того же тарифа */
     onRetry: (plan: BillingPaidPlan) => void;
     /** Платёж завершился (успех или отказ, в том числе продление): страница перечитывает подписку */
@@ -55,10 +57,11 @@ const TEXT: Record<Shown, { title: string; text: string; error?: true }> = {
 
 /**
  * Состояние последнего платежа над карточкой тарифа. Тариф берётся только с сервера: баннер
- * лишь объясняет, почему он ещё прежний. Незавершённый платёж опрашивается до минуты; итог, замеченный
- * при опросе или впервые во вкладке, где начали оплату, показывается один раз.
+ * лишь объясняет, почему он ещё прежний. Незавершённый платёж опрашивается до минуты, заново — при
+ * возврате на вкладку; итог, замеченный при опросе или впервые во вкладке, где начали оплату,
+ * показывается один раз.
  */
-export function PaymentBanner({ paymentId, onRetry, onSettled }: PaymentBannerProps) {
+export function PaymentBanner({ paymentId, refresh, onRetry, onSettled }: PaymentBannerProps) {
     const [state, setState] = useState<{ payment: BillingPayment; notice: Shown } | null>(null);
     const [round, setRound] = useState(0);
     const [waiting, setWaiting] = useState(false);
@@ -116,7 +119,7 @@ export function PaymentBanner({ paymentId, onRetry, onSettled }: PaymentBannerPr
         };
         // onSettled меняется при каждом рендере страницы, опрос от него не зависит
         // oxlint-disable-next-line react-hooks/exhaustive-deps
-    }, [paymentId, round]);
+    }, [paymentId, round, refresh]);
 
     if (!state) return null;
     const { payment, notice } = state;
