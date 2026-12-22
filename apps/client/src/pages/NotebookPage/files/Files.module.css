@@ -255,26 +255,13 @@
 
 /* под именем файла: отступ строки и иконки */
 .reason,
-.transferActions {
+.transferAction {
     margin: 0 8px 0 56px;
 }
 
 .reason {
     font: var(--font-caption);
     color: var(--color-error);
-}
-
-.transferActions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-}
-
-.dropActions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 8px 16px;
 }
 
 .transfer {

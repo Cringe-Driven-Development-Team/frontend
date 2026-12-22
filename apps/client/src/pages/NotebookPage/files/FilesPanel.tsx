@@ -8,7 +8,6 @@ import {
     type ReactNode,
 } from '@cdd-team/react';
 import { clsx } from '@cdd-team/clsx';
-import { useNavigate } from '@cdd-team/router';
 import { onSessionClosing } from '@api/bff';
 import type { WorkspaceEntry, WorkspaceQuota } from '@cdd/schemas/types';
 import { MAX_FILE_BYTES } from '@cdd/schemas/validate';
@@ -140,16 +139,12 @@ function Quota({ quota }: { quota: WorkspaceQuota }) {
 function Dropzone({
     dragging = false,
     oversized,
-    uploading = false,
     onChoose,
 }: {
     dragging?: boolean;
     oversized?: File | null;
-    /** Идут загрузки: уход на страницу тарифов оборвал бы их */
-    uploading?: boolean;
     onChoose?: () => void;
 }) {
-    const navigate = useNavigate();
     const limit = `До ${Math.round(MAX_FILE_BYTES / 1024 ** 3)} ГиБ на файл`;
     if (oversized && !dragging) {
         return (
@@ -161,26 +156,15 @@ function Dropzone({
                         {oversized.name} — {formatFileSize(oversized.size)}. {limit}.
                     </p>
                 </div>
-                <div key="actions" className={styles.dropActions}>
-                    <button
-                        key="choose"
-                        type="button"
-                        className={styles.link}
-                        disabled={!onChoose}
-                        onClick={onChoose}
-                    >
-                        Выбрать другой файл
-                    </button>
-                    <button
-                        key="billing"
-                        type="button"
-                        className={styles.link}
-                        disabled={uploading}
-                        onClick={() => navigate({ to: '/billing' })}
-                    >
-                        Сменить тариф
-                    </button>
-                </div>
+                <button
+                    key="choose"
+                    type="button"
+                    className={styles.link}
+                    disabled={!onChoose}
+                    onClick={onChoose}
+                >
+                    Выбрать другой файл
+                </button>
             </div>
         );
     }
@@ -545,7 +529,6 @@ function WorkspacePanel({ sessionId, open, onClose }: PanelProps & { sessionId: 
                                 key="drop"
                                 dragging={dragging}
                                 oversized={transfers.oversized}
-                                uploading={transfers.pending}
                                 onChoose={canUpload ? () => input.current?.click() : undefined}
                             />
                         ) : footerRetry ? (

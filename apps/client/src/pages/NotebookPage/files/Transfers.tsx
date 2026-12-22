@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from '@cdd-team/react';
-import { useNavigate } from '@cdd-team/router';
 import type { WorkspaceEntry, WorkspaceEvent } from '@cdd/schemas/types';
 import { MAX_FILE_BYTES } from '@cdd/schemas/validate';
 import { showSnackbar } from '@stores/snackbar';
@@ -381,14 +380,14 @@ function TransferRow({
     value,
     status,
     error,
-    actions = [],
+    action,
     onCancel,
 }: {
     name: string;
     value?: number;
     status?: string;
     error?: string;
-    actions?: { title: string; run: () => void; disabled?: boolean }[];
+    action?: { title: string; run: () => void };
     onCancel: () => void;
 }) {
     return (
@@ -431,14 +430,15 @@ function TransferRow({
                     {error}
                 </p>
             )}
-            {actions.length > 0 && (
-                <div key="actions" className={styles.transferActions}>
-                    {actions.map(({ title, run, disabled }) => (
-                        <Button key={title} variant="secondary" disabled={disabled} onClick={run}>
-                            {title}
-                        </Button>
-                    ))}
-                </div>
+            {action && (
+                <Button
+                    key="action"
+                    variant="secondary"
+                    className={styles.transferAction}
+                    onClick={action.run}
+                >
+                    {action.title}
+                </Button>
             )}
         </li>
     );
@@ -461,7 +461,6 @@ export function TransferRows({
     /** Свободное место окружения в байтах */
     available: number;
 }) {
-    const navigate = useNavigate();
     const [renaming, setRenaming] = useState<string | null>(null);
     const conflict = transfers.uploads.find(({ id }) => id === renaming);
     const belongsHere = ({ dir }: { dir: string }) =>
@@ -470,26 +469,12 @@ export function TransferRows({
         setRenaming(id);
         onDialogChange(id !== null);
     };
-    const uploadActions = (row: Upload) => {
+    const uploadAction = (row: Upload) => {
         if (row.state === 'conflict') {
-            return [{ title: 'Выбрать имя', run: () => setDialog(row.id) }];
+            return { title: 'Выбрать имя', run: () => setDialog(row.id) };
         }
-        if (row.state !== 'failed' || row.id === footerRetry) return [];
-        const retry = {
-            title: 'Повторить',
-            run: () => transfers.retryUpload(row.id, available),
-        };
-        return row.noSpace
-            ? [
-                  {
-                      title: 'Сменить тариф',
-                      run: () => navigate({ to: '/billing' }),
-                      // уход со страницы оборвал бы идущие загрузки
-                      disabled: transfers.pending,
-                  },
-                  retry,
-              ]
-            : [retry];
+        if (row.state !== 'failed' || row.id === footerRetry) return undefined;
+        return { title: 'Повторить', run: () => transfers.retryUpload(row.id, available) };
     };
     return (
         <>
@@ -500,7 +485,7 @@ export function TransferRows({
                     value={row.state === 'active' ? progress(row.offset, row.file.size) : undefined}
                     status={row.state === 'queued' ? 'В очереди' : undefined}
                     error={row.error}
-                    actions={uploadActions(row)}
+                    action={uploadAction(row)}
                     onCancel={() => transfers.cancelUpload(row.id)}
                 />
             ))}
