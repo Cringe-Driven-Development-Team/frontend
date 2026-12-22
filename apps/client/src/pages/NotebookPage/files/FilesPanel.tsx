@@ -140,10 +140,13 @@ function Quota({ quota }: { quota: WorkspaceQuota }) {
 function Dropzone({
     dragging = false,
     oversized,
+    uploading = false,
     onChoose,
 }: {
     dragging?: boolean;
     oversized?: File | null;
+    /** Идут загрузки: уход на страницу тарифов оборвал бы их */
+    uploading?: boolean;
     onChoose?: () => void;
 }) {
     const navigate = useNavigate();
@@ -172,6 +175,7 @@ function Dropzone({
                         key="billing"
                         type="button"
                         className={styles.link}
+                        disabled={uploading}
                         onClick={() => navigate({ to: '/billing' })}
                     >
                         Сменить тариф
@@ -541,6 +545,7 @@ function WorkspacePanel({ sessionId, open, onClose }: PanelProps & { sessionId: 
                                 key="drop"
                                 dragging={dragging}
                                 oversized={transfers.oversized}
+                                uploading={transfers.pending}
                                 onChoose={canUpload ? () => input.current?.click() : undefined}
                             />
                         ) : footerRetry ? (

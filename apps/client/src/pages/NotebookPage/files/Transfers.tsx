@@ -388,7 +388,7 @@ function TransferRow({
     value?: number;
     status?: string;
     error?: string;
-    actions?: { title: string; run: () => void }[];
+    actions?: { title: string; run: () => void; disabled?: boolean }[];
     onCancel: () => void;
 }) {
     return (
@@ -433,8 +433,8 @@ function TransferRow({
             )}
             {actions.length > 0 && (
                 <div key="actions" className={styles.transferActions}>
-                    {actions.map(({ title, run }) => (
-                        <Button key={title} variant="secondary" onClick={run}>
+                    {actions.map(({ title, run, disabled }) => (
+                        <Button key={title} variant="secondary" disabled={disabled} onClick={run}>
                             {title}
                         </Button>
                     ))}
@@ -480,7 +480,15 @@ export function TransferRows({
             run: () => transfers.retryUpload(row.id, available),
         };
         return row.noSpace
-            ? [{ title: 'Сменить тариф', run: () => navigate({ to: '/billing' }) }, retry]
+            ? [
+                  {
+                      title: 'Сменить тариф',
+                      run: () => navigate({ to: '/billing' }),
+                      // уход со страницы оборвал бы идущие загрузки
+                      disabled: transfers.pending,
+                  },
+                  retry,
+              ]
             : [retry];
     };
     return (
