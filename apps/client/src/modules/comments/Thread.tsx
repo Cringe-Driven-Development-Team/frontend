@@ -153,6 +153,11 @@ export function Thread({ notebookId, cellId, canComment, className }: ThreadProp
         list.scrollTop = scroll === 'end' ? list.scrollHeight : list.scrollHeight - scroll;
     }, [feed]);
 
+    // поле и кнопка остаются на экране при открытии и росте черновика; опрос страницу не двигает
+    useLayoutEffect(() => {
+        if (feed.status === 'ready') rootRef.current?.scrollIntoView({ block: 'nearest' });
+    }, [feed.status, draft]);
+
     useEffect(() => {
         if (!refocusRef.current) return;
         refocusRef.current = false;

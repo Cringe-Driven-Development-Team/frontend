@@ -146,6 +146,9 @@
     top: 0;
     left: calc(100% + 36px);
     z-index: 2;
+    /* целиком между прилипшей шапкой и низом окна */
+    max-height: calc(100dvh - var(--search-margin) - 16px - var(--keyboard-inset));
+    scroll-margin: var(--search-margin) 0 calc(16px + var(--keyboard-inset));
 
     /* колонка 792 по центру + 36 + 272 + отступ 16 помещаются с 1440 px */
     @media (max-width: 1439px) {

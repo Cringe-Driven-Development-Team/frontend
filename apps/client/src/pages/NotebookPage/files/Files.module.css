@@ -215,13 +215,9 @@
     white-space: nowrap;
 }
 
-.size,
-.entry .error {
+.size {
     flex: none;
     font: var(--font-caption);
-}
-
-.size {
     color: var(--color-text-secondary);
 }
 
@@ -255,6 +251,17 @@
     .entry:has(.entryActions > button + button) {
         padding-right: 72px;
     }
+}
+
+/* под именем файла: отступ строки и иконки */
+.reason,
+.transferAction {
+    margin: 0 8px 0 56px;
+}
+
+.reason {
+    font: var(--font-caption);
+    color: var(--color-error);
 }
 
 .transfer {
@@ -347,6 +354,11 @@
     font: var(--font-caption);
     font-weight: 600;
     cursor: pointer;
+
+    &:disabled {
+        opacity: 0.4;
+        cursor: default;
+    }
 }
 
 .branchMessage {

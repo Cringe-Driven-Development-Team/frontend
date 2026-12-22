@@ -142,8 +142,10 @@ export function createMock(identity: Identity): (req: Request) => Promise<Respon
 
         if (route === 'GET /runtime-sessions/active') return { active_session: null };
         if (route === 'GET /notebooks') {
+            const access = new URL(req.url).searchParams.get('access');
+            const total = user.id === owner.id ? 1 : 0;
             const items =
-                user.id === owner.id
+                total && access !== 'shared_with_me'
                     ? [
                           {
                               ...NOTEBOOK,
@@ -152,6 +154,8 @@ export function createMock(identity: Identity): (req: Request) => Promise<Respon
                               preview_code: LOSS.source,
                               has_active_session: false,
                               comments_count: 0,
+                              role: 'owner',
+                              is_shared: readers.length > 0 || linkToken !== null,
                           },
                       ]
                     : [];
@@ -159,7 +163,7 @@ export function createMock(identity: Identity): (req: Request) => Promise<Respon
                 items,
                 next_cursor: null,
                 matched_count: items.length,
-                total_count: items.length,
+                total_count: total,
             };
         }
 

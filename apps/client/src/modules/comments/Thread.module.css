@@ -10,6 +10,12 @@
     box-shadow:
         inset 0 0 0 1px var(--color-border),
         0 12px 32px rgb(0 0 0 / 60%);
+    overflow-y: auto;
+
+    /* в ограниченной высоте сжимается только лента: поле и кнопка остаются видны */
+    & > :not(.list) {
+        flex: none;
+    }
 
     @media (max-width: 1439px) {
         width: 100%;
@@ -21,6 +27,7 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
+    min-height: 0;
     max-height: 480px;
     margin: 0;
     padding: 0;

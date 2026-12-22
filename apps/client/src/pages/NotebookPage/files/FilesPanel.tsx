@@ -15,7 +15,7 @@ import { Button } from '@components/Button/Button';
 import { Icon } from '@components/Icon/Icon';
 import { IconButton } from '@components/IconButton/IconButton';
 import { Modal } from '@components/Modal/Modal';
-import { startRuntime, useRuntimeStore } from '@stores/runtime';
+import { sessionReleasing, startRuntime, useRuntimeStore } from '@stores/runtime';
 import { useNarrow } from '@utils/media';
 import { formatFileSize } from '@utils/size';
 import { fileErrorCode, fileErrorText, workspaceFiles } from './api';
@@ -221,6 +221,10 @@ function CatalogSkeleton() {
     );
 }
 
+/** Свободное место окружения; пока список не загружен, решает сервер. */
+const availableSpace = (catalog: FilesCatalog): number =>
+    catalog.pages.get('')?.quota.available_bytes ?? Number.POSITIVE_INFINITY;
+
 type TreeProps = {
     catalog: FilesCatalog;
     transfers: Transfers;
@@ -352,6 +356,7 @@ function FileTree({ tree, directory }: { tree: TreeProps; directory: string }) {
                 expanded={paths}
                 onDialogChange={tree.onDialogChange}
                 footerRetry={tree.footerRetry}
+                available={availableSpace(catalog)}
             />
         </ul>
     );
@@ -390,7 +395,9 @@ function WorkspacePanel({ sessionId, open, onClose }: PanelProps & { sessionId: 
         root?.items.length || transfers.uploads.length || transfers.downloads.length,
     );
 
-    const failedUploads = transfers.uploads.filter(({ state }) => state === 'failed');
+    const failedUploads = transfers.uploads.filter(
+        ({ state, noSpace }) => state === 'failed' && !noSpace,
+    );
     const footerRetry =
         !transfers.pending && failedUploads.length === 1 ? failedUploads[0] : undefined;
 
@@ -474,7 +481,7 @@ function WorkspacePanel({ sessionId, open, onClose }: PanelProps & { sessionId: 
         }
         setActionError('');
         if (dir && !paths.includes(dir) && paths.length < 64) setPaths([...paths, dir]);
-        transfers.add(dir, [...event.dataTransfer.files]);
+        transfers.add(dir, [...event.dataTransfer.files], availableSpace(catalog));
     };
 
     if (!open) return null;
@@ -528,7 +535,9 @@ function WorkspacePanel({ sessionId, open, onClose }: PanelProps & { sessionId: 
                             <Button
                                 key="retry-upload"
                                 variant="secondary"
-                                onClick={() => transfers.retryUpload(footerRetry.id)}
+                                onClick={() =>
+                                    transfers.retryUpload(footerRetry.id, availableSpace(catalog))
+                                }
                             >
                                 Повторить
                             </Button>
@@ -552,7 +561,7 @@ function WorkspacePanel({ sessionId, open, onClose }: PanelProps & { sessionId: 
                                 const field = event.target as HTMLInputElement;
                                 setActionError('');
                                 if (canUpload && field.files?.length)
-                                    transfers.add('', [...field.files]);
+                                    transfers.add('', [...field.files], availableSpace(catalog));
                                 field.value = '';
                             }}
                         />
@@ -611,15 +620,17 @@ export function FilesPanel({ open, onClose }: PanelProps) {
         return <WorkspacePanel key={own.id} sessionId={own.id} open={open} onClose={onClose} />;
     }
     if (!open) return null;
+    const releasing = sessionReleasing(runtime.session) || runtime.busy === 'stop';
     const canStart =
+        !releasing &&
         runtime.busy !== 'start' &&
         (!runtime.session || own?.state === 'STOPPED' || own?.state === 'FAILED');
     const message = canStart
         ? 'Окружение не запущено: загрузка недоступна.'
-        : runtime.session && !own
-          ? 'Окружение занято другим блокнотом.'
-          : own?.state === 'STOPPING' || runtime.busy === 'stop'
-            ? 'Окружение завершается.'
+        : releasing
+          ? 'Окружение завершается.'
+          : runtime.session && !own
+            ? 'Окружение занято другим блокнотом.'
             : 'Окружение ещё не готово. Файлы пока недоступны.';
     return (
         <Panel onClose={onClose}>

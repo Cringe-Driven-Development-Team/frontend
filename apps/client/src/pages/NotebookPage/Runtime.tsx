@@ -169,6 +169,11 @@ const BANNER: Record<
         title: 'Окружение занято другим блокнотом',
         text: 'Код выполняется в другом блокноте. Завершите там окружение, чтобы запустить его здесь.',
     },
+    releasing: {
+        icon: 'dot',
+        title: 'Завершаем окружение…',
+        text: 'Запуск станет доступен, когда освободится окружение другого блокнота.',
+    },
     cleanup: {
         icon: 'alert',
         tone: 'error',
@@ -213,6 +218,7 @@ type BannerAction = {
     label: string;
     onClick: () => void;
     loading?: boolean;
+    disabled?: boolean;
     primary?: true;
     danger?: true;
 };
@@ -262,12 +268,14 @@ function bannerAction(kind: BannerKind, runtime: Runtime): BannerAction | undefi
                 onClick: () => void startRuntime(),
                 loading: starting,
             };
+        case 'releasing':
         case 'idle':
         case 'notStarted':
             return {
                 label: 'Запустить окружение',
                 onClick: () => void startRuntime(),
                 loading: starting,
+                disabled: kind === 'releasing',
                 primary: true,
             };
         case 'linkLost':
@@ -285,7 +293,7 @@ interface RuntimeBannerProps {
 }
 
 /**
- * Состояние окружения над ячейками: не запущено, занято другим блокнотом, ошибка запуска или
+ * Состояние окружения над ячейками: не запущено, занято другим блокнотом или завершается там, ошибка запуска или
  * очистки, завершено по простою, нет связи, часы на исходе или закончились.
  * @returns баннер или ничего
  */
@@ -343,7 +351,7 @@ export function RuntimeBanner({ className, quota }: RuntimeBannerProps) {
                             }
                             className={styles.button}
                             loading={action.loading}
-                            disabled={action.loading}
+                            disabled={action.loading || action.disabled}
                             onClick={action.onClick}
                         >
                             {action.label}

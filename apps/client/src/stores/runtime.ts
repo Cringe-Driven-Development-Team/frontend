@@ -157,6 +157,8 @@ let lastActivity = Number.NEGATIVE_INFINITY;
  * опроса, начатого после сбоя, — иначе повторное нажатие прервало бы уже следующую ячейку.
  */
 let interruptUnsure = false;
+/** Чужая сессия, чей слот сейчас ждёт {@link watchSlot}: второй опрос не начинается. */
+let watched: string | null = null;
 
 type Command =
     | { kind: 'execute'; body: { execution_id: string; cell_id: string; source_hash: string } }
@@ -182,6 +184,7 @@ const resetTracking = (): void => {
     stopUnsure = false;
     interruptUnsure = false;
     replayUntil = 0;
+    watched = null;
 };
 
 /**
@@ -193,7 +196,7 @@ export function openRuntime(page: NotebookPageData): void {
     startRequest = undefined;
     const queue = page.runtime_queue?.items ?? [];
     set({ ...empty(), notebookId: page.notebook.id, session: page.active_session });
-    if (!own()) return;
+    if (!own()) return void watchSlot();
     replayUntil = page.active_session?.public_seq ?? 0;
     track(queue);
     set({ queue, startedAt: runningSince(queue) });
@@ -277,6 +280,18 @@ export function canExecute(state: RuntimeState): boolean {
  */
 export function sessionActive(session: RuntimeSession | null): boolean {
     return session !== null && !ENDED.has(session.state);
+}
+
+/**
+ * Завершается ли сессия: слот пользователя ещё занят, новый запуск получит 409. Go отдаёт
+ * STOPPED/FAILED до конца очистки — её признак `cleanup_error`.
+ * @returns true для STOPPING и для завершённой сессии с незаконченной очисткой
+ */
+export function sessionReleasing(session: RuntimeSession | null): boolean {
+    if (!session) return false;
+    return (
+        session.state === 'STOPPING' || (ENDED.has(session.state) && session.cleanup_error !== null)
+    );
 }
 
 /** Опрос сразу: после команды, stop и при открытии. Цепочка одна: идущий запрос не дублируется. */
@@ -497,6 +512,7 @@ function observe(session: RuntimeSession): void {
     const wasReady = get().session?.state === 'READY';
     set({ session, ready: !wasReady && session.state === 'READY' ? get().ready + 1 : get().ready });
     kick();
+    void watchSlot();
 }
 
 /**
@@ -519,7 +535,8 @@ export function adoptSession(session: RuntimeSession | null): void {
  */
 export async function startRuntime(): Promise<void> {
     const { notebookId, session, busy } = get();
-    if (notebookId === null || busy !== null || sessionActive(session)) return;
+    if (notebookId === null || busy !== null) return;
+    if (sessionActive(session) || sessionReleasing(session)) return;
     startRequest ??= crypto.randomUUID();
     const started = generation;
     set({ busy: 'start', error: null, startFailed: false });
@@ -721,8 +738,8 @@ export async function stopRuntime(): Promise<void> {
 }
 
 /**
- * «Завершить блокнот» из баннера «Окружение занято»: stop сессии другого блокнота, затем опрос
- * `runtime.active`, пока слот не освободится, — баннер сменится на «Окружение не запущено».
+ * «Завершить блокнот» из баннера «Окружение занято»: stop сессии другого блокнота, затем ожидание
+ * конца очистки — до неё запуск получил бы 409.
  */
 export async function stopOtherRuntime(): Promise<void> {
     const { session, busy } = get();
@@ -739,17 +756,33 @@ export async function stopOtherRuntime(): Promise<void> {
         set({ busy: null });
         return fail('failed');
     }
+    if (started !== generation) return;
+    set({ busy: null, session: { ...session, state: 'STOPPING', stage: 'stopping' } });
+    void watchSlot();
+}
+
+/**
+ * Ожидание слота, который держит завершающаяся сессия другого блокнота: опрос `runtime.active`,
+ * пока Go не освободит слот. Сбой опроса повторяется. Свою сессию дочитывает основной опрос.
+ */
+async function watchSlot(): Promise<void> {
+    const { session } = get();
+    if (!session || own() || !sessionReleasing(session) || watched === session.id) return;
+    const started = generation;
+    watched = session.id;
     for (;;) {
-        // stop принят: сбой опроса не отменяет завершение — повторяем, как основной опрос
         const active = await api('GET', '/api/runtime/active').catch(() => undefined);
         if (started !== generation) return;
-        if (active !== undefined && (active?.id !== session.id || !sessionActive(active))) {
-            set({ busy: null, session: active });
-            // слот успела занять сессия этого блокнота (другая вкладка) — наблюдаем её
-            adoptSession(active);
+        if (active !== undefined && active?.id !== session.id) {
+            watched = null;
+            // слот уже могла занять другая сессия, в том числе этого блокнота
+            if (active) observe(active);
+            else set({ session: null });
             return;
         }
+        if (active && sessionReleasing(active)) set({ session: active });
         await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+        if (started !== generation) return;
     }
 }
 

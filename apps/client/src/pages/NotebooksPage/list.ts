@@ -8,7 +8,9 @@ export type Loaded = {
     items: NotebookSummary[];
     /** `null` — страниц больше нет */
     nextCursor: string | null;
-    /** Все блокноты пользователя, а не только загруженные */
+    /** Все блокноты под выбранным фильтром, а не только загруженные */
+    matchedCount: number;
+    /** Все блокноты пользователя без фильтра */
     totalCount: number;
 };
 
@@ -17,7 +19,12 @@ export type Loaded = {
  * @param page первая страница
  */
 export function fromFirstPage(page: NotebookListPage): Loaded {
-    return { items: page.items, nextCursor: page.next_cursor, totalCount: page.total_count };
+    return {
+        items: page.items,
+        nextCursor: page.next_cursor,
+        matchedCount: page.matched_count,
+        totalCount: page.total_count,
+    };
 }
 
 /**
@@ -30,12 +37,13 @@ export function appendPage(loaded: Loaded, page: NotebookListPage): Loaded {
     return {
         items: [...loaded.items, ...page.items.filter((n) => !seen.has(n.id))],
         nextCursor: page.next_cursor,
+        matchedCount: page.matched_count,
         totalCount: page.total_count,
     };
 }
 
 /**
- * Убирает удалённый блокнот и уменьшает счётчик; незнакомый `id` список не меняет.
+ * Убирает удалённый блокнот и уменьшает счётчики; незнакомый `id` список не меняет.
  * @param loaded уже загруженное
  * @param id идентификатор удалённого блокнота
  */
@@ -44,6 +52,7 @@ export function removeItem(loaded: Loaded, id: number): Loaded {
     return {
         ...loaded,
         items: loaded.items.filter((n) => n.id !== id),
+        matchedCount: Math.max(0, loaded.matchedCount - 1),
         totalCount: Math.max(0, loaded.totalCount - 1),
     };
 }

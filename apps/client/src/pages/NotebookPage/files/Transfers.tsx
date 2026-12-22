@@ -16,6 +16,7 @@ import {
     uploadWorkspaceFile,
     type WorkspaceFiles,
 } from './api';
+import { splitBySpace } from './space';
 import styles from './Files.module.css';
 
 type Upload = {
@@ -27,6 +28,8 @@ type Upload = {
     state: 'queued' | 'active' | 'failed' | 'conflict';
     offset: number;
     error?: string;
+    /** Причина ошибки — нехватка места в окружении */
+    noSpace?: boolean;
 };
 
 type Download = {
@@ -40,6 +43,14 @@ type Download = {
 
 const DOWNLOAD_FAILED = 'Не удалось скачать файл.';
 const UPLOAD_FAILED = 'Не удалось загрузить файл.';
+/** Сколько виден снекбар с ошибкой загрузки: причина остаётся в строке файла */
+const ERROR_MS = 5000;
+const QUOTA_EXCEEDED = 'quota_exceeded';
+const NO_SPACE = {
+    state: 'failed',
+    noSpace: true,
+    error: fileErrorMessage(QUOTA_EXCEEDED, UPLOAD_FAILED),
+} as const;
 
 /**
  * Очередь загрузок и состояние скачиваний текущего окружения.
@@ -92,10 +103,15 @@ export function useTransfers(sessionId: string, files: WorkspaceFiles, lifetime:
                     setUploads((current) => current.filter(({ id }) => id !== upload.id));
                     return;
                 }
-                const conflict = fileErrorCode(cause) === 'already_exists';
+                const code = fileErrorCode(cause);
+                const conflict = code === 'already_exists';
                 const message = fileErrorText(cause, UPLOAD_FAILED);
-                patch({ state: conflict ? 'conflict' : 'failed', error: message });
-                showSnackbar(message);
+                patch({
+                    state: conflict ? 'conflict' : 'failed',
+                    error: message,
+                    noSpace: code === QUOTA_EXCEEDED,
+                });
+                showSnackbar(message, undefined, ERROR_MS);
             });
     }, [files, lifetime, uploads]);
 
@@ -155,7 +171,7 @@ export function useTransfers(sessionId: string, files: WorkspaceFiles, lifetime:
         return () => window.clearInterval(timer);
     }, [downloads, files, lifetime]);
 
-    const add = (dir: string, selected: File[]) => {
+    const add = (dir: string, selected: File[], available: number) => {
         if (lifetime.aborted) return;
         const rows: Upload[] = selected.map((file) => ({
             id: crypto.randomUUID(),
@@ -169,7 +185,12 @@ export function useTransfers(sessionId: string, files: WorkspaceFiles, lifetime:
         const allowed = rows.filter(({ file }) => file.size <= MAX_FILE_BYTES);
         setOversized(rows.find(({ file }) => file.size > MAX_FILE_BYTES)?.file ?? null);
         setNotice('');
-        setUploads((current) => [...current, ...allowed]);
+        const { fits, rejected } = splitBySpace(allowed, available);
+        setUploads((current) => [
+            ...current,
+            ...fits,
+            ...rejected.map((row) => ({ ...row, ...NO_SPACE })),
+        ]);
     };
     const cancelUpload = (id: string) => {
         const controller = running.current.get(id);
@@ -179,18 +200,24 @@ export function useTransfers(sessionId: string, files: WorkspaceFiles, lifetime:
         }
         setUploads((current) => current.filter((row) => row.id !== id));
     };
-    const retryUpload = (id: string, name?: string) => {
+    const retryUpload = (id: string, available: number, name?: string) => {
+        // место под загрузки, которые ещё идут или ждут очереди
+        const reserved = uploads
+            .filter(({ state }) => state === 'queued' || state === 'active')
+            .reduce((sum, { file, offset }) => sum + file.size - offset, 0);
         setUploads((current) =>
             current.map((row) =>
                 row.id === id
                     ? {
                           ...row,
+                          noSpace: undefined,
                           name: name ?? row.name,
                           operationId:
                               name && name !== row.name ? crypto.randomUUID() : row.operationId,
                           state: 'queued',
                           offset: 0,
                           error: undefined,
+                          ...(row.file.size > available - reserved ? NO_SPACE : {}),
                       }
                     : row,
             ),
@@ -371,7 +398,7 @@ function TransferRow({
                     {name}
                 </span>
                 {status && (
-                    <span key="status" className={error ? styles.error : styles.size} title={error}>
+                    <span key="status" className={styles.size}>
                         {status}
                     </span>
                 )}
@@ -398,8 +425,18 @@ function TransferRow({
                     className={styles.track}
                 />
             )}
+            {error && (
+                <p key="error" className={styles.reason}>
+                    {error}
+                </p>
+            )}
             {action && (
-                <Button key="action" variant="secondary" onClick={action.run}>
+                <Button
+                    key="action"
+                    variant="secondary"
+                    className={styles.transferAction}
+                    onClick={action.run}
+                >
                     {action.title}
                 </Button>
             )}
@@ -414,12 +451,15 @@ export function TransferRows({
     expanded,
     onDialogChange,
     footerRetry,
+    available,
 }: {
     transfers: Transfers;
     directory: string;
     expanded: string[];
     onDialogChange: (open: boolean) => void;
     footerRetry?: string;
+    /** Свободное место окружения в байтах */
+    available: number;
 }) {
     const [renaming, setRenaming] = useState<string | null>(null);
     const conflict = transfers.uploads.find(({ id }) => id === renaming);
@@ -429,6 +469,13 @@ export function TransferRows({
         setRenaming(id);
         onDialogChange(id !== null);
     };
+    const uploadAction = (row: Upload) => {
+        if (row.state === 'conflict') {
+            return { title: 'Выбрать имя', run: () => setDialog(row.id) };
+        }
+        if (row.state !== 'failed' || row.id === footerRetry) return undefined;
+        return { title: 'Повторить', run: () => transfers.retryUpload(row.id, available) };
+    };
     return (
         <>
             {transfers.uploads.filter(belongsHere).map((row) => (
@@ -436,17 +483,9 @@ export function TransferRows({
                     key={row.id}
                     name={row.name}
                     value={row.state === 'active' ? progress(row.offset, row.file.size) : undefined}
-                    status={
-                        row.error ? 'Не загружен' : row.state === 'queued' ? 'В очереди' : undefined
-                    }
+                    status={row.state === 'queued' ? 'В очереди' : undefined}
                     error={row.error}
-                    action={
-                        row.state === 'conflict'
-                            ? { title: 'Выбрать имя', run: () => setDialog(row.id) }
-                            : row.state === 'failed' && row.id !== footerRetry
-                              ? { title: 'Повторить', run: () => transfers.retryUpload(row.id) }
-                              : undefined
-                    }
+                    action={uploadAction(row)}
                     onCancel={() => transfers.cancelUpload(row.id)}
                 />
             ))}
@@ -455,7 +494,6 @@ export function TransferRows({
                     key={row.id}
                     name={row.name}
                     value={row.error ? undefined : progress(row.offset, row.size)}
-                    status={row.error}
                     error={row.error}
                     onCancel={() => {
                         if (row.error) transfers.dismissDownload(row.id);
@@ -469,7 +507,7 @@ export function TransferRows({
                     upload={conflict}
                     onClose={() => setDialog(null)}
                     onRename={(name) => {
-                        transfers.retryUpload(conflict.id, name);
+                        transfers.retryUpload(conflict.id, available, name);
                         setDialog(null);
                     }}
                 />

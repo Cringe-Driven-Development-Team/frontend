@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from '@cdd-team/react';
 
+import type { NotebookListAccess } from '@cdd/schemas/types';
 import { api, type NotebookListPage, type NotebookSummary } from '@api/bff';
 import { Button } from '@components/Button/Button';
 import { Header } from '@components/Header/Header';
@@ -12,6 +13,7 @@ import { Link } from '@cdd-team/router';
 import { DeleteNotebookDialog } from '@modules/notebookDelete/DeleteNotebookDialog';
 import { hideSnackbar, showSnackbar } from '@stores/snackbar';
 import { plural } from '@utils/plural';
+import { AccessFilter } from './AccessFilter';
 import { CreateNotebookDialog } from './CreateNotebookDialog';
 import { ImportNotebookDialog } from './ImportNotebookDialog';
 import { PAGE_SIZE, appendPage, fromFirstPage, removeItem, type Loaded } from './list';
@@ -33,18 +35,34 @@ type ListState =
 
 /**
  * Загружает страницу блокнотов в порядке backend.
+ * @param access фильтр; без него — весь список
  * @param cursor `next_cursor` предыдущей страницы; без него — первая страница
  * @returns страница или undefined, если загрузить не удалось
  */
-async function loadPage(cursor?: string): Promise<NotebookListPage | undefined> {
+async function loadPage(
+    access: NotebookListAccess | undefined,
+    cursor?: string,
+): Promise<NotebookListPage | undefined> {
     try {
         return await api('GET', '/api/notebooks/list', {
-            params: { query: { limit: PAGE_SIZE, cursor } },
+            params: { query: { limit: PAGE_SIZE, cursor, access } },
         });
     } catch {
         return undefined;
     }
 }
+
+/** Пустой список под фильтром: у пользователя есть другие блокноты. */
+const EMPTY: Record<NotebookListAccess, { title: string; description: string }> = {
+    owned: {
+        title: 'Своих блокнотов пока нет',
+        description: 'Создайте новый или загрузите готовый .ipynb.',
+    },
+    shared_with_me: {
+        title: 'С вами пока не поделились блокнотами',
+        description: 'Здесь появятся блокноты, в которые вас пригласят.',
+    },
+};
 
 /** Подзаголовок под приветствием. */
 function subtitle(state: ListState): string {
@@ -56,7 +74,7 @@ function subtitle(state: ListState): string {
         case 'ready':
             return state.loaded.totalCount === 0
                 ? 'Пока ни одного блокнота'
-                : plural(state.loaded.totalCount, 'блокнот', 'блокнота', 'блокнотов');
+                : plural(state.loaded.matchedCount, 'блокнот', 'блокнота', 'блокнотов');
     }
 }
 
@@ -67,6 +85,7 @@ function subtitle(state: ListState): string {
 export function NotebooksPage() {
     const [list, setList] = useState<ListState>({ status: 'loading' });
     const [attempt, setAttempt] = useState(0);
+    const [access, setAccess] = useState<NotebookListAccess | undefined>(undefined);
     const sentinel = useRef<HTMLDivElement>(null);
     const [creating, setCreating] = useState(false);
     const [importing, setImporting] = useState(false);
@@ -79,7 +98,7 @@ export function NotebooksPage() {
             setList({ status: 'loading' });
             setAttempt((current) => current + 1);
         };
-        void loadPage().then((page) => {
+        void loadPage(access).then((page) => {
             if (!alive) return;
             if (page) {
                 setList({ status: 'ready', loaded: fromFirstPage(page), more: 'idle', attempt });
@@ -92,7 +111,15 @@ export function NotebooksPage() {
             alive = false;
             hideSnackbar();
         };
-    }, [attempt]);
+    }, [attempt, access]);
+
+    const changeAccess = (next: NotebookListAccess | undefined) => {
+        if (next === access) return;
+        setList({ status: 'loading' });
+        setAccess(next);
+        // ответ догрузки прежнего фильтра отбрасывается по номеру загрузки
+        setAttempt((current) => current + 1);
+    };
 
     const loadMore = async () => {
         if (list.status !== 'ready' || list.more === 'loading') return;
@@ -100,7 +127,7 @@ export function NotebooksPage() {
         if (cursor === null) return;
         const mine = list.attempt;
         setList({ ...list, more: 'loading' });
-        const page = await loadPage(cursor);
+        const page = await loadPage(access, cursor);
         setList((current) => {
             // список перезагружен или курсор уже сдвинут — ответ устарел
             if (
@@ -129,8 +156,11 @@ export function NotebooksPage() {
         // oxlint-disable-next-line react-hooks/exhaustive-deps
     }, [canLoadMore, loadedCount]);
 
-    const isEmpty =
+    /** У пользователя нет ни одного блокнота, а не только под фильтром */
+    const isEmpty = list.status === 'ready' && list.loaded.totalCount === 0;
+    const noMatches =
         list.status === 'ready' &&
+        !isEmpty &&
         list.loaded.items.length === 0 &&
         list.loaded.nextCursor === null;
     const openCreate = () => setCreating(true);
@@ -139,7 +169,8 @@ export function NotebooksPage() {
     // Один key списка при загрузке и после неё сохраняет DOM-якорь для ResizeObserver.
     const grid = useRef<HTMLUListElement>(null);
     // сетки нет в пустом списке и при ошибке: горизонт — под основным блоком
-    const hasGrid = list.status === 'loading' || (list.status === 'ready' && !isEmpty);
+    const hasGrid =
+        list.status === 'loading' || (list.status === 'ready' && !isEmpty && !noMatches);
 
     const onGone = (id: number, result: 'deleted' | 'notFound') => {
         setDeleting(null);
@@ -199,6 +230,7 @@ export function NotebooksPage() {
                         </div>
                     )}
                 </div>
+                {!isEmpty && <AccessFilter key="filter" value={access} onChange={changeAccess} />}
                 {list.status === 'loading' && (
                     <ul key="grid" ref={grid} className={styles.grid} aria-hidden="true">
                         {Array.from({ length: SKELETON_COUNT }, (_, index) => (
@@ -208,13 +240,17 @@ export function NotebooksPage() {
                         ))}
                     </ul>
                 )}
-                {list.status === 'ready' && !isEmpty && (
+                {list.status === 'ready' && !isEmpty && !noMatches && (
                     <ul key="grid" ref={grid} className={styles.grid}>
                         {list.loaded.items.map((notebook) => (
                             <li key={notebook.id}>
                                 <NotebookCard
                                     notebook={notebook}
-                                    onDelete={() => setDeleting(notebook)}
+                                    onDelete={
+                                        notebook.role === 'owner'
+                                            ? () => setDeleting(notebook)
+                                            : undefined
+                                    }
                                 />
                             </li>
                         ))}
@@ -232,6 +268,7 @@ export function NotebooksPage() {
                         <Button onClick={() => void loadMore()}>Повторить загрузку</Button>
                     </div>
                 )}
+                {noMatches && access && <StateBlock key="no-matches" {...EMPTY[access]} />}
                 {isEmpty && (
                     <StateBlock
                         key="empty"
