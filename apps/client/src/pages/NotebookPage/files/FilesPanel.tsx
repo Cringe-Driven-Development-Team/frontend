@@ -8,6 +8,7 @@ import {
     type ReactNode,
 } from '@cdd-team/react';
 import { clsx } from '@cdd-team/clsx';
+import { useNavigate } from '@cdd-team/router';
 import { onSessionClosing } from '@api/bff';
 import type { WorkspaceEntry, WorkspaceQuota } from '@cdd/schemas/types';
 import { MAX_FILE_BYTES } from '@cdd/schemas/validate';
@@ -145,6 +146,7 @@ function Dropzone({
     oversized?: File | null;
     onChoose?: () => void;
 }) {
+    const navigate = useNavigate();
     const limit = `До ${Math.round(MAX_FILE_BYTES / 1024 ** 3)} ГиБ на файл`;
     if (oversized && !dragging) {
         return (
@@ -156,15 +158,25 @@ function Dropzone({
                         {oversized.name} — {formatFileSize(oversized.size)}. {limit}.
                     </p>
                 </div>
-                <button
-                    key="choose"
-                    type="button"
-                    className={styles.link}
-                    disabled={!onChoose}
-                    onClick={onChoose}
-                >
-                    Выбрать другой файл
-                </button>
+                <div key="actions" className={styles.dropActions}>
+                    <button
+                        key="choose"
+                        type="button"
+                        className={styles.link}
+                        disabled={!onChoose}
+                        onClick={onChoose}
+                    >
+                        Выбрать другой файл
+                    </button>
+                    <button
+                        key="billing"
+                        type="button"
+                        className={styles.link}
+                        onClick={() => navigate({ to: '/billing' })}
+                    >
+                        Сменить тариф
+                    </button>
+                </div>
             </div>
         );
     }
@@ -220,6 +232,10 @@ function CatalogSkeleton() {
         </output>
     );
 }
+
+/** Свободное место окружения; пока список не загружен, решает сервер. */
+const availableSpace = (catalog: FilesCatalog): number =>
+    catalog.pages.get('')?.quota.available_bytes ?? Number.POSITIVE_INFINITY;
 
 type TreeProps = {
     catalog: FilesCatalog;
@@ -352,6 +368,7 @@ function FileTree({ tree, directory }: { tree: TreeProps; directory: string }) {
                 expanded={paths}
                 onDialogChange={tree.onDialogChange}
                 footerRetry={tree.footerRetry}
+                available={availableSpace(catalog)}
             />
         </ul>
     );
@@ -390,7 +407,9 @@ function WorkspacePanel({ sessionId, open, onClose }: PanelProps & { sessionId: 
         root?.items.length || transfers.uploads.length || transfers.downloads.length,
     );
 
-    const failedUploads = transfers.uploads.filter(({ state }) => state === 'failed');
+    const failedUploads = transfers.uploads.filter(
+        ({ state, noSpace }) => state === 'failed' && !noSpace,
+    );
     const footerRetry =
         !transfers.pending && failedUploads.length === 1 ? failedUploads[0] : undefined;
 
@@ -474,7 +493,7 @@ function WorkspacePanel({ sessionId, open, onClose }: PanelProps & { sessionId: 
         }
         setActionError('');
         if (dir && !paths.includes(dir) && paths.length < 64) setPaths([...paths, dir]);
-        transfers.add(dir, [...event.dataTransfer.files]);
+        transfers.add(dir, [...event.dataTransfer.files], availableSpace(catalog));
     };
 
     if (!open) return null;
@@ -528,7 +547,9 @@ function WorkspacePanel({ sessionId, open, onClose }: PanelProps & { sessionId: 
                             <Button
                                 key="retry-upload"
                                 variant="secondary"
-                                onClick={() => transfers.retryUpload(footerRetry.id)}
+                                onClick={() =>
+                                    transfers.retryUpload(footerRetry.id, availableSpace(catalog))
+                                }
                             >
                                 Повторить
                             </Button>
@@ -552,7 +573,7 @@ function WorkspacePanel({ sessionId, open, onClose }: PanelProps & { sessionId: 
                                 const field = event.target as HTMLInputElement;
                                 setActionError('');
                                 if (canUpload && field.files?.length)
-                                    transfers.add('', [...field.files]);
+                                    transfers.add('', [...field.files], availableSpace(catalog));
                                 field.value = '';
                             }}
                         />
