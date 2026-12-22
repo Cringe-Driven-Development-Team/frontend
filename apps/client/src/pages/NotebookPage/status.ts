@@ -6,6 +6,7 @@ import {
     resultsPending,
     runStatus,
     sessionActive,
+    sessionReleasing,
     type RunOutcome,
     type RuntimeExecution,
     type useRuntimeStore,
@@ -97,6 +98,7 @@ export function saveStatus(status: SaveStatus, runtime: Runtime): Label | undefi
 export type BannerKind =
     | 'linkLost'
     | 'busy'
+    | 'releasing'
     | 'cleanup'
     | 'capacityExceeded'
     | 'startFailed'
@@ -118,7 +120,7 @@ export function quotaSignal(runtime: Runtime): boolean {
 }
 
 /**
- * Баннер окружения: нет связи, занято другим блокнотом, ошибка очистки, часы закончились, все
+ * Баннер окружения: нет связи, другой блокнот завершает окружение, занято другим блокнотом, ошибка очистки, часы закончились, все
  * окружения заняты, ошибка запуска, завершено по простою, осталось 10 минут, не запущено. Живая
  * своя сессия без проблем — без баннера: её видно по статусу в шапке.
  * @param runtime состояние стора окружения
@@ -127,6 +129,7 @@ export function quotaSignal(runtime: Runtime): boolean {
 export function bannerKind(runtime: Runtime, remaining: number | null): BannerKind | null {
     const session = own(runtime);
     if (runtime.linkLost) return 'linkLost';
+    if (!session && sessionReleasing(runtime.session)) return 'releasing';
     if (!session && sessionActive(runtime.session)) return 'busy';
     // слот занят, пока очистка не подтверждена; после STOPPED слот свободен — это не ошибка
     if (sessionActive(session) && session?.cleanup_error) return 'cleanup';

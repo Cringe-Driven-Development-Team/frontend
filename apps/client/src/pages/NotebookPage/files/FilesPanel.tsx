@@ -15,7 +15,7 @@ import { Button } from '@components/Button/Button';
 import { Icon } from '@components/Icon/Icon';
 import { IconButton } from '@components/IconButton/IconButton';
 import { Modal } from '@components/Modal/Modal';
-import { startRuntime, useRuntimeStore } from '@stores/runtime';
+import { sessionReleasing, startRuntime, useRuntimeStore } from '@stores/runtime';
 import { useNarrow } from '@utils/media';
 import { formatFileSize } from '@utils/size';
 import { fileErrorCode, fileErrorText, workspaceFiles } from './api';
@@ -611,15 +611,17 @@ export function FilesPanel({ open, onClose }: PanelProps) {
         return <WorkspacePanel key={own.id} sessionId={own.id} open={open} onClose={onClose} />;
     }
     if (!open) return null;
+    const releasing = sessionReleasing(runtime.session) || runtime.busy === 'stop';
     const canStart =
+        !releasing &&
         runtime.busy !== 'start' &&
         (!runtime.session || own?.state === 'STOPPED' || own?.state === 'FAILED');
     const message = canStart
         ? 'Окружение не запущено: загрузка недоступна.'
-        : runtime.session && !own
-          ? 'Окружение занято другим блокнотом.'
-          : own?.state === 'STOPPING' || runtime.busy === 'stop'
-            ? 'Окружение завершается.'
+        : releasing
+          ? 'Окружение завершается.'
+          : runtime.session && !own
+            ? 'Окружение занято другим блокнотом.'
             : 'Окружение ещё не готово. Файлы пока недоступны.';
     return (
         <Panel onClose={onClose}>
