@@ -405,6 +405,7 @@ export const listNotebooksInput = validator(
     query({
         limit: optional(intParam({ min: 1, max: 100 })),
         cursor: optional(string({ min: 1 })),
+        access: optional(oneOf(['owned', 'shared_with_me'])),
     }),
 );
 

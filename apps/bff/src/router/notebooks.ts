@@ -17,7 +17,7 @@ import { loadNotebook } from '../notebook.ts';
 
 /** Блокноты пользователя. */
 export const notebooks = [
-    /** Страница списка: `limit` и `cursor` уходят в Go. */
+    /** Страница списка: `limit`, `cursor` и `access` уходят в Go. */
     route({
         method: 'GET',
         path: '/api/notebooks/list',

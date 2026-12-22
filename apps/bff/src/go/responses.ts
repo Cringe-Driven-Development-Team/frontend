@@ -151,6 +151,8 @@ export const notebookListResponse: Validator<NotebookListPage> = validator(
                 preview_code: string(),
                 has_active_session: boolean,
                 comments_count: int({ min: 0 }),
+                role: oneOf(['owner', 'viewer', 'commenter']),
+                is_shared: boolean,
             }),
         ),
         next_cursor: nullable(string()),

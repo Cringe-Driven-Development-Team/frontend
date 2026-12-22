@@ -120,7 +120,7 @@ export type Go = {
     changeCurrentUserPassword(body: ChangeCurrentUserPasswordRequest): Promise<void>;
     uploadCurrentUserAvatar(avatar: Blob): Promise<User>;
     listNotebooks(
-        params?: Pick<ListNotebooksParams, 'limit' | 'cursor'>,
+        params?: Pick<ListNotebooksParams, 'limit' | 'cursor' | 'access'>,
     ): Promise<NotebookListPage>;
     getNotebook(id: number): Promise<Notebook>;
     getNotebookContent(id: number): Promise<NotebookContent>;

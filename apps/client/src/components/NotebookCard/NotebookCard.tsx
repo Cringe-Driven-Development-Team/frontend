@@ -11,8 +11,8 @@ import styles from './NotebookCard.module.css';
 /** Свойства {@link NotebookCard}. */
 interface NotebookCardProps {
     notebook: NotebookSummary;
-    /** Корзина: открыть удаление, блокнот не открывается */
-    onDelete: () => void;
+    /** Корзина: открыть удаление, блокнот не открывается; без обработчика корзины нет */
+    onDelete?: () => void;
 }
 
 /** Свечение под курсором: координаты уходят в CSS-переменные карточки. */
@@ -31,7 +31,10 @@ export function NotebookCard({ notebook, onDelete }: NotebookCardProps) {
     const cells = plural(notebook.cells_count, 'ячейка', 'ячейки', 'ячеек');
 
     return (
-        <div className={styles.card} onPointerMove={trackPointer}>
+        <div
+            className={clsx(styles.card, notebook.is_shared && styles.shared)}
+            onPointerMove={trackPointer}
+        >
             <div key="peek" className={styles.peek} aria-hidden="true">
                 {notebook.preview_code === '' ? (
                     <p key="empty" className={styles.empty}>
@@ -54,6 +57,12 @@ export function NotebookCard({ notebook, onDelete }: NotebookCardProps) {
                     <h2 key="title" className={styles.title}>
                         {notebook.name}
                     </h2>
+                    {notebook.is_shared && (
+                        <p key="shared" className={styles.badge}>
+                            <Icon key="icon" name="share" size={12} />
+                            <span key="label">Общий</span>
+                        </p>
+                    )}
                     <p key="meta" className={styles.meta}>
                         {`${cells} · изменён ${timeAgo(notebook.updated_at)} · ${commentsLabel(notebook.comments_count)}`}
                     </p>
@@ -64,7 +73,9 @@ export function NotebookCard({ notebook, onDelete }: NotebookCardProps) {
                         </p>
                     )}
                 </Link>
-                <DeleteButton key="delete" className={styles.delete} onClick={onDelete} />
+                {onDelete && (
+                    <DeleteButton key="delete" className={styles.delete} onClick={onDelete} />
+                )}
             </div>
         </div>
     );

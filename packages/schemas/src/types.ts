@@ -198,6 +198,9 @@ export interface NotebookSummary {
     has_active_session: boolean;
     /** Всех сообщений, включая ответы */
     comments_count: number;
+    role: 'owner' | 'viewer' | 'commenter';
+    /** Доступен по приглашению либо свой, которым поделились */
+    is_shared: boolean;
 }
 
 /** Страница списка блокнотов. */
@@ -208,11 +211,15 @@ export interface NotebookListPage {
     total_count: number;
 }
 
+/** Фильтр списка: только собственные блокноты или только доступные по приглашению. */
+export type NotebookListAccess = 'owned' | 'shared_with_me';
+
 /** Параметры списка блокнотов. */
 export type ListNotebooksParams = {
     search?: string;
     limit?: number;
     cursor?: string;
+    access?: NotebookListAccess;
 };
 
 /** Создание блокнота. */
