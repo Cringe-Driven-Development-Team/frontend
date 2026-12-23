@@ -4,6 +4,7 @@ import { upstreamMetrics } from './go/metrics.ts';
 import { serveRoute, type Route } from './http.ts';
 import { HTML_HEADERS } from './html.ts';
 import { logged, type Server } from './log.ts';
+import { MACHINE_PATHS, proxyMachine } from './mcpProxy.ts';
 import { authorize } from './oauth.ts';
 import { pageOf } from './pages.ts';
 import { routes } from './router/index.ts';
@@ -80,11 +81,14 @@ export function createApp(deps: AppDeps): App {
         });
     });
 
+    const machine = logged(proxyMachine);
     const download = logged(downloadFile);
     const pattern = new URLPattern({ pathname: DOWNLOAD_PATH });
 
     return async (req, server) => {
         const { pathname } = new URL(req.url);
+        // до таблицы: метод любой, 405 и Allow отвечает Workspace
+        if (MACHINE_PATHS.has(pathname)) return machine(req, server);
         const method = req.method === 'HEAD' ? 'GET' : req.method;
         const route = method === 'GET' || method === 'POST' ? table[pathname]?.[method] : undefined;
         if (route) return route(req, server);
