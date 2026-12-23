@@ -41,6 +41,8 @@ import type {
     Comment,
     CommentPage,
     ImportNotebookResponse,
+    McpConsentPreview,
+    McpGrant,
     Notebook,
     NotebookCellChange,
     NotebookContent,
@@ -206,6 +208,26 @@ export const publicLinkResponse: Validator<PublicLink> = validator(
 /** Созданная ссылка: без токена успеха нет. */
 export const createdLinkResponse: Validator<{ link_token: string }> = validator(
     object({ link_token: string(SHARE_TOKEN) }),
+);
+
+/** ID запроса согласия MCP. */
+export const mcpConsentResponse: Validator<{ id: string }> = validator(
+    object({ id: string({ min: 1 }) }),
+);
+
+const mcpClient = { client_name: string({ min: 1 }), expires_at: datetime };
+
+/** Данные плашки согласия MCP. */
+export const mcpPreviewResponse: Validator<McpConsentPreview> = validator(object(mcpClient));
+
+/** Проверенный Workspace адрес возврата в MCP-клиент. */
+export const mcpCallbackResponse: Validator<{ redirect_uri: string }> = validator(
+    object({ redirect_uri: url }),
+);
+
+/** Действующие подключения MCP. */
+export const mcpGrantsResponse: Validator<McpGrant[]> = validator(
+    array(object({ id: int({ min: 1 }), ...mcpClient })),
 );
 
 /** Содержимое блокнота: редакция и ячейки, у code-ячеек — сохранённые результаты. */

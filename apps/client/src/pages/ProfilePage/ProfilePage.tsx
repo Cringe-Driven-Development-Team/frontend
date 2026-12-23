@@ -11,6 +11,7 @@ import { Space } from '@components/Space/Space';
 import { StateBlock } from '@components/StateBlock/StateBlock';
 import { Link } from '@cdd-team/router';
 import { useSessionStore } from '@stores/session';
+import { AgentsSection } from './AgentsSection';
 import { LoginForm } from './LoginForm';
 import { LogoutAllSection } from './LogoutAllSection';
 import { PasswordForm } from './PasswordForm';
@@ -20,7 +21,8 @@ import { TwoFactorSection } from './TwoFactorSection';
 import styles from './ProfilePage.module.css';
 
 /**
- * Профиль (экран «05. Профиль»): данные из `users.me`, смена аватара, логина и пароля, 2FA, выход
+ * Профиль (экран «05. Профиль»): данные из `users.me`, смена аватара, логина и пароля, 2FA,
+ * доступ для агентов, выход
  * со всех устройств. Загруженный пользователь попадает в стор сессии: страница и шапка показывают
  * один логин.
  */
@@ -104,6 +106,7 @@ export function ProfilePage() {
                     {status === 'ready' && <LoginForm key="login" login={login} />}
                     {status === 'ready' && <PlanSection key="plan" />}
                     {status === 'ready' && <TwoFactorSection key="two-factor" />}
+                    {status === 'ready' && <AgentsSection key="agents" />}
                     {status === 'ready' && <PasswordForm key="password" />}
                     {status === 'ready' && <LogoutAllSection key="logout-all" />}
                 </div>

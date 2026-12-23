@@ -12,10 +12,10 @@ import { createSession, getRequestId, type Session } from './session/session.ts'
  */
 export type Access = 'public' | 'optional' | 'authed';
 
-/** Что получает обработчик: сессия запроса, а при `optional` и `authed` — вызовы Go от её имени. */
+/** Что получает обработчик: сессия и заголовки запроса, а при `optional` и `authed` — вызовы Go от её имени. */
 type Ctx<A extends Access> = A extends 'public'
-    ? { session: Session; signal: AbortSignal }
-    : { session: Session; signal: AbortSignal; go: Go };
+    ? { session: Session; signal: AbortSignal; headers: Headers }
+    : { session: Session; signal: AbortSignal; headers: Headers; go: Go };
 
 /** Откуда вход: query GET, JSON-тело или multipart. */
 type RouteInput = {
@@ -235,8 +235,8 @@ export async function serveRoute(def: Route, req: globalThis.Request): Promise<R
         const input = def.input ? await readInput(def.input, req) : undefined;
         body = await def.handle(
             def.access === 'public'
-                ? { session, signal: req.signal }
-                : { session, signal: req.signal, go: createGo(session) },
+                ? { session, signal: req.signal, headers: req.headers }
+                : { session, signal: req.signal, headers: req.headers, go: createGo(session) },
             input,
         );
         if (body === undefined) status = 204;

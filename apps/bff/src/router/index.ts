@@ -4,6 +4,7 @@ import { billing } from './billing.ts';
 import { cells } from './cells.ts';
 import { comments } from './comments.ts';
 import { files } from './files.ts';
+import { mcp } from './mcp.ts';
 import { notebooks } from './notebooks.ts';
 import { onlineconf } from './onlineconf.ts';
 import { runtime } from './runtime.ts';
@@ -23,6 +24,7 @@ export const routes = [
     ...runtime,
     ...files,
     ...billing,
+    ...mcp,
     ...onlineconf,
 ] as const;
 

@@ -795,8 +795,64 @@ export type IdentityPaths = {
     };
 };
 
+/** Данные плашки согласия внешнего MCP-клиента. */
+export interface McpConsentPreview {
+    client_name: string;
+    expires_at: string;
+}
+
+/** Действующее подключение внешнего MCP-клиента к аккаунту. */
+export interface McpGrant {
+    id: number;
+    client_name: string;
+    expires_at: string;
+}
+
+/** Отказ операций согласия: код в `error`, а не в `code`; отказ S2S и Identity — обычный `Error`. */
+type McpErrors<S extends number = never> = Errors<
+    400 | 403 | 404 | 500 | S,
+    | Error
+    | {
+          error:
+              | 'invalid_request'
+              | 'invalid_scope'
+              | 'access_denied'
+              | 'not_found'
+              | 'server_error';
+      }
+>;
+
 /** Карта операций Workspace. */
 export type WorkspacePaths = {
+    '/mcp/consents': {
+        POST: {
+            body: Json<Record<string, string[]>>;
+            responses: { 200: { id: string } } & McpErrors;
+        };
+    };
+    '/mcp/consents/{id}/preview': {
+        POST: {
+            params: { path: { id: string } };
+            body: Json<Record<string, never>>;
+            responses: { 200: McpConsentPreview } & McpErrors<401 | 503 | 504>;
+        };
+    };
+    '/mcp/consents/{id}/decision': {
+        POST: {
+            params: { path: { id: string } };
+            body: Json<{ approve: boolean }>;
+            responses: { 200: { redirect_uri: string } } & McpErrors<401 | 503 | 504>;
+        };
+    };
+    '/mcp/grants': {
+        GET: { responses: { 200: McpGrant[] } & McpErrors<401 | 503 | 504> };
+    };
+    '/mcp/grants/{id}': {
+        DELETE: {
+            params: { path: Id };
+            responses: { 204: undefined } & McpErrors<401 | 503 | 504>;
+        };
+    };
     '/notebooks/import': {
         POST: {
             body: { 'multipart/form-data': { name: string; file: File } };

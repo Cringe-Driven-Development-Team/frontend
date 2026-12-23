@@ -1,5 +1,6 @@
 import { authRoute } from './auth';
 import { billingRoute } from './billing';
+import { consentRoute } from './consent';
 import { guestRoute, loginRoute, registerRoute } from './guest';
 import { indexRoute } from './index';
 import { notebookRoute } from './notebook';
@@ -11,6 +12,13 @@ import { sharedRoute } from './shared';
 /** Дерево маршрутов: страницы гостя (`_guest`) и вошедшего пользователя (`_auth`). */
 export const routeTree = rootRoute.addChildren([
     guestRoute.addChildren([loginRoute, registerRoute]),
-    authRoute.addChildren([indexRoute, notebookRoute, sharedRoute, profileRoute, billingRoute]),
+    authRoute.addChildren([
+        indexRoute,
+        notebookRoute,
+        sharedRoute,
+        profileRoute,
+        billingRoute,
+        consentRoute,
+    ]),
     // notFoundRoute,
 ]);

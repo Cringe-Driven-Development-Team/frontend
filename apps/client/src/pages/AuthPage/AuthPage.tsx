@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from '@cdd-team/react';
 
+import { sharedPath } from '@cdd/bff/pages';
 import { buttonClassName } from '@components/Button/Button';
 import { Logo } from '@components/Logo/Logo';
 import { Moon } from '@components/Moon/Moon';
@@ -19,6 +20,9 @@ const LOGIN_PITCH =
 
 /** Текст на луне при входе по публичной ссылке */
 const SHARED_PITCH = 'С вами поделились публичной ссылкой. Авторизуйтесь, чтобы продолжить работу.';
+
+/** Текст на луне при входе ради согласия MCP: другой адрес в `next`, кроме ссылки */
+const CONSENT_PITCH = 'Войдите, чтобы подключить внешний клиент к своим блокнотам.';
 
 /** Текст на луне при регистрации: зовёт войти */
 const REGISTER_PITCH =
@@ -63,6 +67,7 @@ export function AuthPage() {
         return () => clearTimeout(show);
     }, [fading, mode, shownMode]);
 
+    const nextPitch = sharedPath(next) ? SHARED_PITCH : CONSENT_PITCH;
     const showRegister = shownMode === 'register';
     const card = useRef<HTMLDivElement>(null);
     const className = clsx(
@@ -102,7 +107,7 @@ export function AuthPage() {
                                 {showRegister ? 'Уже есть аккаунт?' : 'Ещё нет аккаунта?'}
                             </h2>
                             <p key="pitch" className={styles.facePitch}>
-                                {showRegister ? REGISTER_PITCH : next ? SHARED_PITCH : LOGIN_PITCH}
+                                {showRegister ? REGISTER_PITCH : next ? nextPitch : LOGIN_PITCH}
                             </p>
                         </div>
                         <Link

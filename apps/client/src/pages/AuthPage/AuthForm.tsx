@@ -43,7 +43,7 @@ interface AuthFormProps {
 export function AuthForm({ mode, onCodeStep }: AuthFormProps) {
     const isRegister = mode === 'register';
     const router = useRouter();
-    /** Публичная ссылка, на которую вернуться после входа; проверена маршрутом */
+    /** Адрес, на который вернуться после входа; проверен маршрутом */
     const { next } = useSearch({ from: '/_guest' });
 
     const [values, setValues] = useState(EMPTY);
@@ -126,7 +126,7 @@ export function AuthForm({ mode, onCodeStep }: AuthFormProps) {
 
         if (result.ok) {
             if (isRegister) showToast('Аккаунт создан');
-            // без проверки пути по маршрутам: `next` — уже проверенный адрес ссылки
+            // без проверки пути по маршрутам: `next` — уже проверенный адрес
             void router.commitLocation({ to: next ?? '/', replace: true });
             return;
         }

@@ -3,18 +3,39 @@ export const SESSION_COOKIE = '__Host-Http-session';
 
 const SESSION_ATTRS = 'Path=/; HttpOnly; Secure; SameSite=Lax';
 
+function readCookie(headers: Headers, name: string): string | undefined {
+    for (const part of (headers.get('Cookie') ?? '').split(';')) {
+        const eq = part.indexOf('=');
+        if (eq !== -1 && part.slice(0, eq).trim() === name) return part.slice(eq + 1).trim();
+    }
+    return undefined;
+}
+
 /**
  * Значение cookie сессии из заголовка `Cookie` запроса.
  * @returns значение или `undefined`, если cookie нет
  */
-export function readSessionCookie(req: Request): string | undefined {
-    for (const part of (req.headers.get('Cookie') ?? '').split(';')) {
-        const eq = part.indexOf('=');
-        if (eq !== -1 && part.slice(0, eq).trim() === SESSION_COOKIE)
-            return part.slice(eq + 1).trim();
-    }
-    return undefined;
+export const readSessionCookie = (req: Request): string | undefined =>
+    readCookie(req.headers, SESSION_COOKIE);
+
+/** Имя cookie, которая привязывает запрос согласия MCP к браузеру. */
+const CONSENT_COOKIE = '__Host-Http-mcp-consent';
+
+/**
+ * ID запроса согласия MCP из cookie; значение не того формата — как отсутствие: ID идёт в путь Go.
+ * @param headers заголовки запроса
+ */
+export function readConsentCookie(headers: Headers): string | undefined {
+    const id = readCookie(headers, CONSENT_COOKIE);
+    return id && /^[A-Za-z0-9_-]{43}$/.test(id) ? id : undefined;
 }
+
+/**
+ * `Set-Cookie` запроса согласия MCP на 15 минут — столько он живёт в Workspace.
+ * @param id ID запроса согласия
+ */
+export const consentCookie = (id: string): string =>
+    `${CONSENT_COOKIE}=${id}; Max-Age=900; ${SESSION_ATTRS}`;
 
 /**
  * `Set-Cookie` сессии.

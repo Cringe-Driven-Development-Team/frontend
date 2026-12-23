@@ -19,7 +19,13 @@ export default defineConfig(({ mode }) => {
                 host: '127.0.0.1',
                 port: 5173,
                 strictPort: true,
-                proxy: { '/api': bffUrl },
+                proxy: {
+                    '/api': bffUrl,
+                    // машинные пути внешнего MCP; /oauth/authorize — HTML-навигация, идёт через bffHtml
+                    '/mcp': bffUrl,
+                    '/oauth/token': bffUrl,
+                    '/.well-known': bffUrl,
+                },
             },
             plugins: [
                 // локальный HTTPS: cookie сессии BFF — Secure; сертификат выпускает и доверяет

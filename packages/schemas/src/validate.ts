@@ -570,6 +570,14 @@ export const billingPaymentInput = validator(
 /** Query состояния платежа по его внутреннему ID. */
 export const billingPaymentIdInput = validator(query({ id: uuid }));
 
+/** Решение по показанному согласию внешнего MCP-клиента. */
+export const mcpDecisionInput = validator(
+    object({ id: string({ min: 1 }), approve: boolean }, 'strict'),
+);
+
+/** Отзыв подключения внешнего MCP-клиента. */
+export const mcpRevokeInput = validator(object({ id: int({ min: 1 }) }, 'strict'));
+
 /** Команда окружению по ID сессии. */
 export const runtimeSessionInput = validator(object({ sessionId }, 'strict'));
 
