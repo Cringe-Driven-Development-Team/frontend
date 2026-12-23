@@ -4,12 +4,26 @@ import { api, isBffError, type Output } from '@api/bff';
 import { Button } from '@components/Button/Button';
 import { Logo } from '@components/Logo/Logo';
 import { Space } from '@components/Space/Space';
-import { StateBlock } from '@components/StateBlock/StateBlock';
 import { hideSnackbar, showSnackbar } from '@stores/snackbar';
 import styles from './ConsentPage.module.css';
 
 type Consent = Output<'/api/mcp/consent/preview'>;
 type State = Consent | 'loading' | 'gone' | 'foreign' | 'error';
+
+const PROBLEMS = {
+    gone: {
+        title: 'Запрос больше не действует',
+        text: 'Он истёк, уже завершён или заменён новым. Запустите вход в клиенте ещё раз.',
+    },
+    foreign: {
+        title: 'Запрос открыт в другом аккаунте',
+        text: 'Войдите в тот аккаунт или запустите вход в клиенте ещё раз.',
+    },
+    error: {
+        title: 'Не удалось загрузить запрос',
+        text: 'Проверьте соединение и попробуйте ещё раз.',
+    },
+};
 
 /** Отказ, после которого этот запрос уже не решить; прочие сбои можно повторить. */
 function refusal(error: unknown): 'gone' | 'foreign' | undefined {
@@ -78,6 +92,8 @@ export function ConsentPage() {
         }
     };
 
+    const problem = typeof state === 'string' && state !== 'loading' ? PROBLEMS[state] : null;
+
     return (
         <div className={styles.page}>
             <Space key="space" anchor={card} edge="below" />
@@ -88,33 +104,22 @@ export function ConsentPage() {
                         Загружаем запрос…
                     </p>
                 )}
-                {state === 'gone' && (
-                    <StateBlock
-                        key="gone"
-                        error
-                        title="Запрос больше не действует"
-                        description="Он истёк, уже завершён или заменён новым. Запустите вход в клиенте ещё раз."
-                    />
-                )}
-                {state === 'foreign' && (
-                    <StateBlock
-                        key="foreign"
-                        error
-                        title="Запрос открыт в другом аккаунте"
-                        description="Войдите в тот аккаунт или запустите вход в клиенте ещё раз."
-                    />
-                )}
-                {state === 'error' && (
-                    <StateBlock
-                        key="error"
-                        error
-                        title="Не удалось загрузить запрос"
-                        description="Проверьте соединение и попробуйте ещё раз."
-                    >
-                        <Button variant="secondary" onClick={retry}>
-                            Повторить
-                        </Button>
-                    </StateBlock>
+                {problem && (
+                    <>
+                        <h1 key="title" className={styles.title}>
+                            {problem.title}
+                        </h1>
+                        <p key="text" className={styles.text}>
+                            {problem.text}
+                        </p>
+                        {state === 'error' && (
+                            <div key="actions" className={styles.actions}>
+                                <Button variant="secondary" onClick={retry}>
+                                    Повторить
+                                </Button>
+                            </div>
+                        )}
+                    </>
                 )}
                 {typeof state === 'object' && (
                     <>
