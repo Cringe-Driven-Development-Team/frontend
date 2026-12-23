@@ -13,6 +13,7 @@ export const PAGES = {
     shared: 'p/$token',
     profile: 'profile',
     billing: 'billing',
+    consent: 'oauth/consent',
     notFound: '404',
 } as const;
 
@@ -60,15 +61,27 @@ export function pageOf(pathname: string): Page | undefined {
 export const sharedPath = (value: unknown): string | undefined =>
     typeof value === 'string' && /^\/p\/[A-Za-z0-9_-]{22,64}$/.test(value) ? value : undefined;
 
+const CONSENT_PATH = `/${PAGES.consent}`;
+
 /**
- * Куда вернуться после входа с распознанной страницы публичной ссылки: канонический
- * `/p/<токен>` без завершающего слэша и с проверенным токеном.
+ * Адрес, на который можно вернуть после входа: публичная ссылка или согласие MCP, целиком.
+ * @param value параметр `next`
+ */
+export const returnPath = (value: unknown): string | undefined =>
+    value === CONSENT_PATH ? CONSENT_PATH : sharedPath(value);
+
+/**
+ * Куда вернуться после входа с распознанной страницы: согласие MCP или канонический `/p/<токен>`
+ * без завершающего слэша и с проверенным токеном.
  * @param pathname адрес открытой страницы
  */
-export const shareReturnPath = (pathname: string): string | undefined =>
-    pageOf(pathname) === 'shared'
+export function loginReturnPath(pathname: string): string | undefined {
+    const page = pageOf(pathname);
+    if (page === 'consent') return CONSENT_PATH;
+    return page === 'shared'
         ? sharedPath(`/p/${decodeSegment(segments(pathname)[1] ?? '')}`)
         : undefined;
+}
 
 /** Адрес админки OnlineConf — отдельной SPA, её роутер работает с `basepath` `/onlineconf`. */
 export const isAdminPage = (pathname: string): boolean =>

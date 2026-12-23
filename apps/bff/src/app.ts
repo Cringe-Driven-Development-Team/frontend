@@ -4,6 +4,7 @@ import { upstreamMetrics } from './go/metrics.ts';
 import { serveRoute, type Route } from './http.ts';
 import { HTML_HEADERS } from './html.ts';
 import { logged, type Server } from './log.ts';
+import { authorize } from './oauth.ts';
 import { pageOf } from './pages.ts';
 import { routes } from './router/index.ts';
 
@@ -53,6 +54,7 @@ export function createApp(deps: AppDeps): App {
                 }),
         ),
     };
+    table['/oauth/authorize'] = { GET: logged(authorize) };
     for (const r of routes as readonly Route[]) {
         (table[r.path] ??= {})[r.method] = logged((req, server) => {
             if (r.idleTimeout) server.timeout(req, r.idleTimeout);

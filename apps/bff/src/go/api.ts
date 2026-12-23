@@ -49,6 +49,8 @@ import type {
     User,
     NotebookReaderInput,
     NotebookReaders,
+    McpConsentPreview,
+    McpGrant,
     PublicLink,
 } from '@cdd/schemas/types';
 
@@ -86,6 +88,10 @@ import {
     runtimeQueueResponse,
     runtimeSessionResponse,
     createdLinkResponse,
+    mcpCallbackResponse,
+    mcpConsentResponse,
+    mcpGrantsResponse,
+    mcpPreviewResponse,
     publicLinkResponse,
     readersResponse,
     stoppedResponse,
@@ -187,6 +193,11 @@ export type Go = {
     createBillingPayment(body: BillingCreatePayment, key: string): Promise<BillingPayment>;
     getBillingPayment(id: string): Promise<BillingPayment>;
     cancelBillingRenewal(): Promise<BillingSubscription>;
+    /** Привязывает запрос согласия MCP к текущему пользователю */
+    previewMcpConsent(id: string): Promise<McpConsentPreview>;
+    decideMcpConsent(id: string, approve: boolean): Promise<{ redirect_uri: string }>;
+    listMcpGrants(): Promise<McpGrant[]>;
+    revokeMcpGrant(id: number): Promise<void>;
     getOnlineConfAccess(): Promise<void>;
     listOnlineConfKeys(
         query: OnlineConfPaths['/admin/keys']['GET']['params']['query'],
@@ -418,6 +429,49 @@ export function createGo(session: Session): Go {
             unwrap(
                 await call((init) =>
                     workspaceRequest('DELETE', '/notebooks/{id}/public-link', {
+                        params: { path: { id } },
+                        init,
+                    }),
+                ),
+                [204],
+            );
+        },
+        previewMcpConsent: async (id) =>
+            unwrap(
+                await call((init) =>
+                    workspaceRequest('POST', '/mcp/consents/{id}/preview', {
+                        params: { path: { id } },
+                        contentType: 'application/json',
+                        body: {},
+                        init,
+                    }),
+                ),
+                [200],
+                mcpPreviewResponse,
+            ),
+        decideMcpConsent: async (id, approve) =>
+            unwrap(
+                await call((init) =>
+                    workspaceRequest('POST', '/mcp/consents/{id}/decision', {
+                        params: { path: { id } },
+                        contentType: 'application/json',
+                        body: { approve },
+                        init,
+                    }),
+                ),
+                [200],
+                mcpCallbackResponse,
+            ),
+        listMcpGrants: async () =>
+            unwrap(
+                await call((init) => workspaceRequest('GET', '/mcp/grants', { init })),
+                [200],
+                mcpGrantsResponse,
+            ),
+        revokeMcpGrant: async (id) => {
+            unwrap(
+                await call((init) =>
+                    workspaceRequest('DELETE', '/mcp/grants/{id}', {
                         params: { path: { id } },
                         init,
                     }),
@@ -897,8 +951,26 @@ export function createGo(session: Session): Go {
 /** Пользователь и пара токенов после входа или регистрации. */
 export type AuthResult = { user: User; tokens: TokenPair };
 
-/** Вызовы Go без сессии — вход и регистрация. */
+/** Вызовы Go без сессии — вход, регистрация и начало согласия MCP. */
 export const publicGo = {
+    /**
+     * Запрос согласия MCP: параметры OAuth проверяет Workspace.
+     * @param query параметры `/oauth/authorize`, повторы ключа — массивом
+     * @param requestId `X-Request-ID` для Go
+     */
+    beginMcpConsent: async (
+        query: Record<string, string[]>,
+        requestId?: string,
+    ): Promise<{ id: string }> =>
+        unwrap(
+            await workspaceRequest('POST', '/mcp/consents', {
+                contentType: 'application/json',
+                body: query,
+                init: withRequestId(requestId),
+            }),
+            [200],
+            mcpConsentResponse,
+        ),
     /**
      * Регистрация в Go.
      * @param body логин и пароль
