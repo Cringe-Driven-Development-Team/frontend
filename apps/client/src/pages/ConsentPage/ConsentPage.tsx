@@ -41,6 +41,7 @@ export function ConsentPage() {
     const [attempt, setAttempt] = useState(0);
     const [sending, setSending] = useState<'approve' | 'deny' | null>(null);
     const [life] = useState({ alive: true });
+    const busyRef = useRef(false);
     const card = useRef<HTMLDivElement>(null);
 
     useEffect(
@@ -68,6 +69,9 @@ export function ConsentPage() {
     };
 
     const decide = async (id: string, approve: boolean) => {
+        // второй клик приходит раньше, чем кнопка станет недоступной
+        if (busyRef.current) return;
+        busyRef.current = true;
         setSending(approve ? 'approve' : 'deny');
         hideSnackbar();
         try {
@@ -78,6 +82,7 @@ export function ConsentPage() {
             // кнопки остаются недоступными, пока браузер не ушёл со страницы
             window.location.assign(redirect_uri);
         } catch (error) {
+            busyRef.current = false;
             if (!life.alive) return;
             setSending(null);
             const refused = refusal(error);
