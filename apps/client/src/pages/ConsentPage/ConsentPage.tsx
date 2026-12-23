@@ -1,0 +1,153 @@
+import { useEffect, useRef, useState } from '@cdd-team/react';
+
+import { api, isBffError, type Output } from '@api/bff';
+import { Button } from '@components/Button/Button';
+import { Logo } from '@components/Logo/Logo';
+import { Space } from '@components/Space/Space';
+import { StateBlock } from '@components/StateBlock/StateBlock';
+import { hideSnackbar, showSnackbar } from '@stores/snackbar';
+import styles from './ConsentPage.module.css';
+
+type Consent = Output<'/api/mcp/consent/preview'>;
+type State = Consent | 'loading' | 'gone' | 'foreign' | 'error';
+
+/** Отказ, после которого этот запрос уже не решить; прочие сбои можно повторить. */
+function refusal(error: unknown): 'gone' | 'foreign' | undefined {
+    if (!isBffError(error)) return undefined;
+    if (error.code === 'NOT_FOUND') return 'gone';
+    return error.code === 'FORBIDDEN' ? 'foreign' : undefined;
+}
+
+/**
+ * Согласие на доступ внешнего MCP-клиента к блокнотам аккаунта. Запрос привязан к браузеру cookie
+ * BFF; после решения страница уходит на проверенный callback клиента.
+ */
+export function ConsentPage() {
+    const [state, setState] = useState<State>('loading');
+    const [attempt, setAttempt] = useState(0);
+    const [sending, setSending] = useState<'approve' | 'deny' | null>(null);
+    const [life] = useState({ alive: true });
+    const card = useRef<HTMLDivElement>(null);
+
+    useEffect(
+        () => () => {
+            life.alive = false;
+            hideSnackbar();
+        },
+        [life],
+    );
+
+    useEffect(() => {
+        const controller = new AbortController();
+        api('POST', '/api/mcp/consent/preview', { init: { signal: controller.signal } }).then(
+            setState,
+            (error: unknown) => {
+                if (!controller.signal.aborted) setState(refusal(error) ?? 'error');
+            },
+        );
+        return () => controller.abort();
+    }, [attempt]);
+
+    const retry = () => {
+        setState('loading');
+        setAttempt((current) => current + 1);
+    };
+
+    const decide = async (id: string, approve: boolean) => {
+        setSending(approve ? 'approve' : 'deny');
+        hideSnackbar();
+        try {
+            const { redirect_uri } = await api('POST', '/api/mcp/consent/decision', {
+                contentType: 'application/json',
+                body: { id, approve },
+            });
+            // кнопки остаются недоступными, пока браузер не ушёл со страницы
+            window.location.assign(redirect_uri);
+        } catch (error) {
+            if (!life.alive) return;
+            setSending(null);
+            const refused = refusal(error);
+            if (refused) {
+                setState(refused);
+                return;
+            }
+            showSnackbar('Не удалось отправить решение', {
+                label: 'Повторить',
+                onClick: () => void decide(id, approve),
+            });
+        }
+    };
+
+    return (
+        <div className={styles.page}>
+            <Space key="space" anchor={card} edge="below" />
+            <Logo key="logo" />
+            <div key="card" ref={card} className={styles.card} aria-busy={state === 'loading'}>
+                {state === 'loading' && (
+                    <p key="loading" className={styles.text}>
+                        Загружаем запрос…
+                    </p>
+                )}
+                {state === 'gone' && (
+                    <StateBlock
+                        key="gone"
+                        error
+                        title="Запрос больше не действует"
+                        description="Он истёк, уже завершён или заменён новым. Запустите вход в клиенте ещё раз."
+                    />
+                )}
+                {state === 'foreign' && (
+                    <StateBlock
+                        key="foreign"
+                        error
+                        title="Запрос открыт в другом аккаунте"
+                        description="Войдите в тот аккаунт или запустите вход в клиенте ещё раз."
+                    />
+                )}
+                {state === 'error' && (
+                    <StateBlock
+                        key="error"
+                        error
+                        title="Не удалось загрузить запрос"
+                        description="Проверьте соединение и попробуйте ещё раз."
+                    >
+                        <Button variant="secondary" onClick={retry}>
+                            Повторить
+                        </Button>
+                    </StateBlock>
+                )}
+                {typeof state === 'object' && (
+                    <>
+                        <h1 key="title" className={styles.title}>
+                            Разрешить {state.client_name} работать со всеми доступными вам
+                            блокнотами?
+                        </h1>
+                        <p key="text" className={styles.text}>
+                            {state.client_name} сможет читать блокноты, а где у вас есть право —
+                            редактировать ячейки и запускать код.
+                        </p>
+                        <div key="actions" className={styles.actions}>
+                            <Button
+                                key="deny"
+                                variant="secondary"
+                                loading={sending === 'deny'}
+                                disabled={sending === 'approve'}
+                                onClick={() => void decide(state.id, false)}
+                            >
+                                Отказать
+                            </Button>
+                            <Button
+                                key="approve"
+                                loading={sending === 'approve'}
+                                disabled={sending === 'deny'}
+                                onClick={() => void decide(state.id, true)}
+                            >
+                                Разрешить
+                            </Button>
+                        </div>
+                    </>
+                )}
+            </div>
+        </div>
+    );
+}

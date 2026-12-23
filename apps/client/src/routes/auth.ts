@@ -1,4 +1,4 @@
-import { sharedPath } from '@cdd/bff/pages';
+import { returnPath } from '@cdd/bff/pages';
 import { createRoute, redirect } from '@cdd-team/router';
 import { useSessionStore } from '@stores/session';
 import { rootRoute } from './root';
@@ -9,8 +9,8 @@ export const authRoute = createRoute({
     id: '_auth',
     beforeLoad: ({ location }) => {
         if (useSessionStore.getState().status === 'authed') return;
-        // с публичной ссылки после входа возвращаемся на неё
-        const next = sharedPath(location.pathname);
+        // с публичной ссылки и согласия MCP после входа возвращаемся обратно
+        const next = returnPath(location.pathname);
         throw redirect({ to: '/login', search: next ? { next } : {} });
     },
 });
