@@ -117,9 +117,16 @@ PR требует ревью frontend-ментора. Merge оставляет �
 | вошедший                                  | неизвестный адрес, в том числе `/404`    | `302` на главную (frontend#207)                                                                                                                                                                                                                           |
 | вошедший                                  | `/notebooks/:id`                         | блокнот запрашивается у Go до HTML: свой или открытый вам по логину — 200 и блокнот в bootstrap, отсутствующий или недоступный (Go отвечает 404 на оба) и некорректный ID — `302` на главную, сбой Go — 503                                               |
 
-`next` принимается, только если это целиком путь `/p/<token>` (`sharedPath` из
+`next` принимается, только если это целиком путь `/p/<token>` или `/oauth/consent` (`returnPath` из
 `@cdd/bff/pages`), иначе после входа открывается главная. Токен публичной ссылки в логи BFF не
 пишется: путь в них — `/p/:token`.
+
+`GET /oauth/authorize` — начало подключения внешнего MCP-клиента. BFF создаёт запрос согласия в
+Workspace, кладёт его ID в HttpOnly-cookie на 15 минут и отвечает `302` на `/oauth/consent`; неверные
+параметры OAuth — страница 400 без перехода на `redirect_uri`, сбой Workspace — 503. Гость с
+`/oauth/consent` попадает на `/login?next=…` и возвращается к тому же запросу. На адрес клиента после
+решения браузер переводит страница: форму с редиректом на `127.0.0.1` запретил бы `form-action 'self'`.
+Машинные пути описаны в [контракте API](api-contract.md#внешний-mcp).
 
 Блокнот из bootstrap клиент показывает без начального `notebooks.get`. Вошедшему на главной и в
 блокноте BFF кладёт в bootstrap словари `flags` и `configs` с ключами `frontend.*`, `notebook_max_cells`
@@ -215,8 +222,8 @@ BFF — с пользователем в `<script id="bootstrap">` и cookie с�
 
 - Vite (`apps/client`) — HTTPS, слушает `127.0.0.1:5173` (с `localhost` на Windows он недоступен);
   открывать `https://localhost:5173` — этот origin BFF ждёт в `APP_ORIGIN`. Сертификат выпускает
-  [`@cdd-team/vite-plugin-mkcert`](https://github.com/Cringe-Driven-Development-Team/frontend-packages/tree/main/packages/vite-plugin-mkcert). `/api` проксируется в
-  BFF; запрос страницы (`Accept: text/html`) плагин
+  [`@cdd-team/vite-plugin-mkcert`](https://github.com/Cringe-Driven-Development-Team/frontend-packages/tree/main/packages/vite-plugin-mkcert). `/api` и машинные пути
+  внешнего MCP (`/mcp`, `/oauth/token`, `/.well-known`) проксируются в BFF; запрос страницы (`Accept: text/html`) плагин
   [`@cdd-team/vite-plugin-bff-html`](https://github.com/Cringe-Driven-Development-Team/frontend-packages/tree/main/packages/vite-plugin-bff-html)
   отдаёт ответом BFF
   с его `Set-Cookie`, добавив клиент HMR (`transformIndexHtml`). Адрес BFF — `BFF_URL`, по умолчанию

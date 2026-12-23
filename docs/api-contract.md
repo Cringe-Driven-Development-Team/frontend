@@ -62,6 +62,21 @@ BFF вызывает Workspace по адресу `WORKSPACE_API_URL` от име
 имени, заполнение квоты и передачу дольше idle-timeout. Перезапуск ядра должен сохранить файл,
 а завершение окружения должно сделать операции недоступными.
 
+## Внешний MCP
+
+`apps/bff/src/mcpProxy.ts` передаёт в Workspace по mTLS четыре пути от корня сервиса, без `/api/v1`:
+`/mcp`, `/oauth/token`, `/.well-known/oauth-protected-resource/mcp` и
+`/.well-known/oauth-authorization-server`. Метод любой: `405` с `Allow` отвечает Workspace.
+
+- В Workspace уходят `Authorization`, `Content-Type`, `Origin` и `MCP-Protocol-Version`. Cookie
+  браузера, JWT приложения и `X-BFF-Key` не передаются.
+- Обратно идут статус, тело, `Content-Type`, `Cache-Control`, `WWW-Authenticate` и `Allow`. Workspace
+  недоступен — `502`. Таймаут — 35 с.
+
+Согласие и подключения — обычные маршруты BFF `/api/mcp/*` (`apps/bff/src/router/mcp.ts`) с сессией и
+CSRF. ID согласия берётся из cookie, решение принимается только для показанного запроса: если его
+заменила другая вкладка — `404`. `403` — запрос открыт в другом аккаунте.
+
 ## Spec First
 
 Работаем по Spec First: сначала согласованный контракт в backend, затем реализация
