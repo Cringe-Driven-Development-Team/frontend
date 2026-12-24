@@ -19,7 +19,7 @@ const NAME_CHAR = /[\p{L}\p{Nl}\p{Mn}\p{Mc}\p{Nd}\p{Pc}]/u;
 /** Символ, с которого может начинаться имя: буква или `_`, но не цифра */
 const NAME_START = /[\p{L}\p{Nl}_]/u;
 /** Имя целиком: по нему находятся все имена в куске кода */
-const NAMES = /[\p{L}\p{Nl}_][\p{L}\p{Nl}\p{Mn}\p{Mc}\p{Nd}\p{Pc}]*/gu;
+export const NAMES = /[\p{L}\p{Nl}_][\p{L}\p{Nl}\p{Mn}\p{Mc}\p{Nd}\p{Pc}]*/gu;
 
 /** Имена, которые подсказываются всегда: ключевые слова и встроенные функции */
 const STATIC_NAMES: readonly string[] = [...KEYWORDS, ...BUILTINS];

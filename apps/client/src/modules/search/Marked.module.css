@@ -1,6 +1,7 @@
 /* Совпадение поиска — только фон: метрики текста те же, что у соседних символов */
 .match,
-.current {
+.current,
+.same {
     padding: 0;
     border-radius: 4px;
     font: inherit;
@@ -12,8 +13,13 @@
     background: var(--color-highlight);
 }
 
+/* То же имя, что выделено в редакторе: бледнее самого выделения */
+.same {
+    background: color-mix(in srgb, var(--color-focus) 18%, transparent);
+}
+
 /* Цвет текста вокруг, в коде — цвет токена: без специфичности класс токена его перекрывает */
-:where(.match) {
+:where(.match, .same) {
     color: inherit;
 }
 
