@@ -19,14 +19,17 @@ export function useSameNames(
     /** `source` — текст, для которого посчитаны отрезки: к другому они не относятся */
     const [found, setFound] = useState<{ source: string; names: TextRange[] } | null>(null);
     const sourceRef = useRef(source);
+    /** Пересчёт по текущему выделению; null — поле без фокуса или идёт IME */
+    const updateRef = useRef<(() => void) | null>(null);
     useLayoutEffect(() => {
         sourceRef.current = source;
+        // при отмене правки selectionchange приходит раньше нового текста
+        updateRef.current?.();
     }, [source]);
 
     useLayoutEffect(() => {
         const editor = document.getElementById(editorId);
         if (!enabled || !(editor instanceof HTMLTextAreaElement)) return;
-        const clear = () => setFound(null);
         const update = () => {
             const text = sourceRef.current;
             const names = findSameNames(
@@ -41,11 +44,13 @@ export function useSameNames(
             if (document.activeElement !== editor) return;
             // у document: Safari шлёт selectionchange поля только ему
             document.addEventListener('selectionchange', update);
+            updateRef.current = update;
             update();
         };
         const stop = () => {
             document.removeEventListener('selectionchange', update);
-            clear();
+            updateRef.current = null;
+            setFound(null);
         };
         editor.addEventListener('focus', listen);
         editor.addEventListener('blur', stop);

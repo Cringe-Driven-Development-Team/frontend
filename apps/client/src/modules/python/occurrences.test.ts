@@ -35,10 +35,17 @@ test('строки, f-строки и комментарии не участву
 test('не целое имя подсветку не включает', () => {
     const source = 'total = total + 1e5\nif total: e = total\nif e: pass';
     expect(findSameNames(source, 3, 3)).toEqual([]);
-    for (const selected of ['tota', 'otal', 'total ', 'total + 1e5', '+', 'if', 'e5', '1e5'])
+    for (const selected of ['tota', 'otal', ' total', 'total + 1e5', '+', 'if', 'e5', '1e5'])
         expect(starts(source, selected)).toEqual([]);
     expect(starts(source, 'total + 1e5\nif total')).toEqual([]);
     expect(starts(source, 'e', 0)).toEqual([]);
+});
+
+test('пробелы после имени не мешают: их захватывает двойной клик в Windows', () => {
+    expect(starts('total = 1\nprint(total)', 'total ')).toEqual([16]);
+    expect(starts('a = total  # b\ntotal', 'total  ')).toEqual([15]);
+    expect(starts('a = 1\na', ' ')).toEqual([]);
+    expect(starts('total\ntotal', 'total\n')).toEqual([]);
 });
 
 test('позиция поля переводится в исходник с CRLF', () => {

@@ -8,10 +8,11 @@ import { tokenizePython } from './tokenize';
  * @param source текст ячейки
  * @param from начало выделения
  * @param to конец выделения
- * @returns отрезки по возрастанию; пусто, если выделено не ровно одно целое имя
+ * @returns отрезки по возрастанию; пусто, если выделено не одно целое имя (пробелы после него не в счёт)
  */
 export function findSameNames(source: string, from: number, to: number): TextRange[] {
-    const selected = source.slice(from, to);
+    // двойной клик в Windows захватывает и пробелы после слова
+    const selected = source.slice(from, to).replace(/[ \t]+$/, '');
     // разбор всей ячейки — только если выделение похоже на имя
     if (selected.match(NAMES)?.[0] !== selected) return [];
     const same: TextRange[] = [];
