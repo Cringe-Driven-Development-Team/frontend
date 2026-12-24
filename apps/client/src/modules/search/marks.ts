@@ -1,19 +1,55 @@
-/** Вхождение поиска в тексте одной ячейки; `current` — активное. */
-export interface SourceMark {
+/** Отрезок текста ячейки. */
+export interface TextRange {
     from: number;
     to: number;
+}
+
+/** Отметка в тексте одной ячейки: вхождение поиска (`current` — активное) или одинаковое имя. */
+export interface SourceMark extends TextRange {
     current: boolean;
+    /** То же имя, что выделено в редакторе, а не вхождение поиска */
+    same?: boolean;
 }
 
 /** Пустой список вхождений: один на все ячейки, мемоизация по нему не сбрасывается. */
 export const NO_MARKS: readonly SourceMark[] = [];
 
-/** Кусок текста: исходный отрезок и метка поиска, если кусок внутри вхождения. */
+/** Кусок текста: исходный отрезок и метка, если кусок внутри отметки. */
 export interface Piece<T> {
     text: string;
     segment: T;
-    mark: 'match' | 'current' | undefined;
+    mark: 'match' | 'current' | 'same' | undefined;
 }
+
+/**
+ * Добавляет к вхождениям поиска одинаковые имена. При пересечении остаётся отметка поиска.
+ * @param marks вхождения поиска по возрастанию `from`, без перекрытий
+ * @param names одинаковые имена, так же упорядоченные
+ * @returns отметки для {@link splitByMarks}
+ */
+export function withSameNames(
+    marks: readonly SourceMark[],
+    names: readonly TextRange[],
+): readonly SourceMark[] {
+    if (names.length === 0) return marks;
+    const result = [...marks];
+    let next = 0;
+    for (const { from, to } of names) {
+        while (next < marks.length && marks[next]!.to <= from) next++;
+        let at = from;
+        for (let i = next; i < marks.length && marks[i]!.from < to; i++) {
+            const mark = marks[i]!;
+            if (mark.from > at)
+                result.push({ from: at, to: mark.from, current: false, same: true });
+            at = mark.to;
+        }
+        if (at < to) result.push({ from: at, to, current: false, same: true });
+    }
+    return result.toSorted((a, b) => a.from - b.from);
+}
+
+const kindOf = ({ current, same }: SourceMark): Piece<unknown>['mark'] =>
+    same ? 'same' : current ? 'current' : 'match';
 
 /**
  * Режет отрезки текста (токены или текст целиком) по границам вхождений. Склейка кусков равна
@@ -41,7 +77,7 @@ export function splitByMarks<T extends { text: string }>(
             pieces.push({
                 text: text.slice(at - start, stop - start),
                 segment,
-                mark: inside ? (mark.current ? 'current' : 'match') : undefined,
+                mark: inside ? kindOf(mark) : undefined,
             });
             at = stop;
         }

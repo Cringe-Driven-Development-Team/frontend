@@ -1,11 +1,11 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from '@cdd-team/react';
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from '@cdd-team/react';
 import type { Cell as CellData } from '@api/bff';
 import type { Completion } from '@modules/python/complete';
 import { Icon } from '@components/Icon/Icon';
 import { IconButton } from '@components/IconButton/IconButton';
 import { Markdown } from '@modules/markdown/Markdown';
 import { Python } from '@modules/python/Python';
-import { NO_MARKS, type SourceMark } from '@modules/search/marks';
+import { NO_MARKS, withSameNames, type SourceMark } from '@modules/search/marks';
 import { Marked } from '@modules/search/Marked';
 import { clsx } from '@cdd-team/clsx';
 import {
@@ -18,6 +18,7 @@ import {
 } from './indentation';
 import { isEditing } from './editing';
 import { suggestionId, Suggestions } from './Suggestions';
+import { useSameNames } from './useSameNames';
 import styles from './Cell.module.css';
 
 /** Высота редактора по содержимому: своей вертикальной прокрутки нет, прокручивается страница. */
@@ -206,6 +207,8 @@ export function Cell({
     });
     /** Больше лимита исходник не прячется за просмотром */
     const editing = isEditing(cell.kind, { readOnly, edit: mode.value === 'edit', tooLarge });
+    const sameNames = useSameNames(cellEditorId(cell.id), text, isCode && editing);
+    const codeMarks = useMemo(() => withSameNames(marks, sameNames), [marks, sameNames]);
     const hintId = `${cellEditorId(cell.id)}-hint`;
     const listId = `${cellEditorId(cell.id)}-suggestions`;
     const layerId = `${cellEditorId(cell.id)}-highlight`;
@@ -492,7 +495,7 @@ export function Cell({
                             className={styles.highlight}
                             aria-hidden="true"
                         >
-                            <Python key="code" source={text} marks={marks} />
+                            <Python key="code" source={text} marks={codeMarks} />
                         </pre>
                         {editor}
                         {suggesting && (
