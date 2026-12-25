@@ -216,7 +216,7 @@ export function AuthForm({ mode, onCodeStep }: AuthFormProps) {
                 </h1>
                 <p key="description" className={styles.formDescription}>
                     Введите 6-значный код из Яндекс Ключа или Google Authenticator для аккаунта{' '}
-                    {values.login}.
+                    {values.login}
                 </p>
                 <OtpInput
                     key="code"
@@ -267,7 +267,6 @@ export function AuthForm({ mode, onCodeStep }: AuthFormProps) {
                 label="Логин"
                 name="login"
                 value={values.login}
-                placeholder="Введите логин"
                 hint={isRegister ? LOGIN_RULE : undefined}
                 error={errorOf('login')}
                 invalid={credentialsRejected}
@@ -283,7 +282,6 @@ export function AuthForm({ mode, onCodeStep }: AuthFormProps) {
                 type="password"
                 name="password"
                 value={values.password}
-                placeholder="Введите пароль"
                 hint={isRegister ? PASSWORD_RULE : undefined}
                 error={errorOf('password')}
                 disabled={pending}
@@ -301,7 +299,6 @@ export function AuthForm({ mode, onCodeStep }: AuthFormProps) {
                     type="password"
                     name="confirm"
                     value={values.confirm}
-                    placeholder="Ещё раз тот же пароль"
                     error={errorOf('confirm')}
                     disabled={pending}
                     autocomplete="new-password"

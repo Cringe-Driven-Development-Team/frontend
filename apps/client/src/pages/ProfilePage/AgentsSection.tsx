@@ -86,7 +86,7 @@ export function AgentsSection() {
     return (
         <section className={styles.section} aria-labelledby="profile-agents">
             <h2 key="title" id="profile-agents" className={styles.sectionTitle}>
-                Доступ для агентов
+                Доступ внешних приложений
             </h2>
             {grants === 'loading' && (
                 <span
@@ -107,7 +107,7 @@ export function AgentsSection() {
             )}
             {Array.isArray(grants) && grants.length === 0 && (
                 <p key="empty" className={styles.authenticatorStatus}>
-                    Нет подключённых агентов
+                    Нет подключённых приложений
                 </p>
             )}
             {Array.isArray(grants) && grants.length > 0 && (
@@ -129,7 +129,7 @@ export function AgentsSection() {
                                 loading={revoking.includes(grant.id)}
                                 onClick={() => void revoke(grant.id)}
                             >
-                                Отозвать
+                                Отозвать доступ
                             </Button>
                         </li>
                     ))}

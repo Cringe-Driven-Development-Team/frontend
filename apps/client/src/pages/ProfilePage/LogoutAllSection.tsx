@@ -46,7 +46,7 @@ export function LogoutAllSection() {
         setPending(false);
         setConfirming(false);
         setSnackbarId(
-            showSnackbar('Не удалось выйти на всех устройствах', {
+            showSnackbar('Неизвестно, удалось ли выйти на всех устройствах', {
                 label: 'Повторить',
                 onClick: () => void run(),
             }),
@@ -66,8 +66,8 @@ export function LogoutAllSection() {
                 <p key="warning" className={styles.warning}>
                     <Icon key="icon" name="alert" className={styles.warningIcon} />
                     <span key="text">
-                        Вы выйдете из аккаунта на всех устройствах, включая это. Для продолжения
-                        потребуется войти снова.
+                        Вы выйдете из аккаунта на всех устройствах, включая это. Войдите снова,
+                        чтобы продолжить
                     </span>
                 </p>
                 <Button
@@ -83,7 +83,7 @@ export function LogoutAllSection() {
                 <Modal
                     key="confirm"
                     title="Выйти со всех устройств?"
-                    description="Вы выйдете из аккаунта на всех устройствах."
+                    description="На этом устройстве тоже придётся войти заново"
                     initialFocusId={CANCEL_ID}
                     onClose={close}
                 >
@@ -95,7 +95,7 @@ export function LogoutAllSection() {
                             disabled={pending}
                             onClick={close}
                         >
-                            Отменить
+                            Отмена
                         </Button>
                         <Button
                             key="confirm"

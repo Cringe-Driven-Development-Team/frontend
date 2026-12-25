@@ -88,7 +88,7 @@ export function PasswordForm() {
                 setFocusRequest({ field: 'next' });
             } else {
                 // Результат неизвестен: контракт запрещает повторять запрос автоматически
-                showSnackbar('Не удалось изменить пароль. Проверьте, какой пароль действует');
+                showSnackbar('Неизвестно, изменился ли пароль. Проверьте, какой пароль действует');
             }
         }
     };
@@ -109,7 +109,7 @@ export function PasswordForm() {
         void send();
     };
 
-    const input = (field: Field, label: string, placeholder: string, autocomplete: string) => (
+    const input = (field: Field, label: string, autocomplete: string) => (
         <Input
             key={field}
             id={fieldId(field)}
@@ -117,7 +117,6 @@ export function PasswordForm() {
             type="password"
             name={field}
             value={values[field]}
-            placeholder={placeholder}
             error={
                 (field === 'current'
                     ? rejectedCurrent
@@ -146,9 +145,9 @@ export function PasswordForm() {
                 Смена пароля
             </h2>
             <div key="fields" className={styles.fields}>
-                {input('current', 'Текущий пароль', 'Введите текущий пароль', 'current-password')}
-                {input('next', 'Новый пароль', 'Придумайте новый пароль', 'new-password')}
-                {input('confirm', 'Повторите новый пароль', 'Ещё раз новый пароль', 'new-password')}
+                {input('current', 'Текущий пароль', 'current-password')}
+                {input('next', 'Новый пароль', 'new-password')}
+                {input('confirm', 'Повторите новый пароль', 'new-password')}
             </div>
             <div key="rules" className={styles.rules}>
                 <p key="caption">Требования к паролю:</p>
@@ -166,6 +165,12 @@ export function PasswordForm() {
                     ))}
                 </ul>
             </div>
+            <p key="warning" className={styles.warning}>
+                <Icon key="icon" name="alert" className={styles.warningIcon} />
+                <span key="text">
+                    После смены пароля вы выйдете на всех устройствах, включая это
+                </span>
+            </p>
             <Button key="save" type="submit" loading={pending} disabled={!filled}>
                 Изменить пароль
             </Button>

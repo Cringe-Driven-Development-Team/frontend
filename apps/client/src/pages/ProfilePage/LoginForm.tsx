@@ -51,12 +51,12 @@ export function LoginForm({ login }: LoginFormProps) {
             }));
             if (!life.alive) return;
             setSubmitted(false);
-            showToast('Изменения сохранены');
+            showToast('Логин сохранён');
         } catch (error) {
             if (!life.alive) return;
             if (isBffError(error) && error.appCode === 'login_taken') {
                 setTaken(true);
-                showSnackbar(`Логин «${value}» уже занят — выберите другой`);
+                showSnackbar(`Логин «${value}» уже занят. Выберите другой`);
             } else {
                 showSnackbar('Не удалось сохранить логин', {
                     label: 'Повторить',
@@ -96,7 +96,6 @@ export function LoginForm({ login }: LoginFormProps) {
                 label="Логин"
                 name="login"
                 value={value}
-                placeholder="Введите логин"
                 hint={LOGIN_RULE}
                 error={submitted ? validateLogin(value) : undefined}
                 invalid={taken}

@@ -52,8 +52,8 @@ export function AvatarPicker() {
         const text =
             error === 'file'
                 ? `Файл не подходит: ${AVATAR_RULE}`
-                : error === 'upload' && 'Не удалось загрузить фото. Попробуйте ещё раз';
-        if (!text) return showToast('Аватар обновлён');
+                : error === 'upload' && 'Не удалось загрузить фото';
+        if (!text) return showToast('Фото обновлено');
         setErrorId(showSnackbar(text, undefined, ERROR_MS));
     };
 

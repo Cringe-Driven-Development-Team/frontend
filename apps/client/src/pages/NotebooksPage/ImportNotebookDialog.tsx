@@ -65,8 +65,8 @@ function importFailure(
                 kind: 'replace',
                 message:
                     cells > MAX_IMPORT_CELLS
-                        ? `В блокноте ${plural(cells, 'ячейка', 'ячейки', 'ячеек')}. Workspace импортирует не больше ${MAX_IMPORT_CELLS}`
-                        : 'Исходник каждой ячейки должен быть не больше 1 МиБ, а весь блокнот — не больше 128 МиБ',
+                        ? `В файле ${plural(cells, 'ячейка', 'ячейки', 'ячеек')}, а загрузить можно не больше ${MAX_IMPORT_CELLS}. Разделите блокнот на несколько файлов`
+                        : 'Текст каждой ячейки должен быть не больше 1 МиБ, а весь блокнот не больше 128 МиБ. Уменьшите файл и выберите его снова',
             };
         }
         if (error.code === 'BAD_REQUEST') {
@@ -74,17 +74,18 @@ function importFailure(
                 kind: 'replace',
                 message:
                     nbformat !== undefined && nbformat !== 4
-                        ? `Workspace не поддерживает nbformat ${nbformat}. Нужен блокнот Jupyter версии 4`
-                        : 'Workspace не принял содержимое файла. Проверьте структуру блокнота .ipynb',
+                        ? `Формат nbformat ${nbformat} не поддерживается. Сохраните блокнот в формате nbformat 4 и выберите файл снова`
+                        : 'Файл повреждён или это не блокнот Jupyter. Откройте его в Jupyter, сохраните и выберите снова',
             };
         }
         if (error.appCode !== 'notebook_import_unknown') {
-            return { kind: 'retry', message: 'Не удалось загрузить блокнот. Попробуйте ещё раз' };
+            return { kind: 'retry', message: 'Не удалось загрузить блокнот' };
         }
     }
     return {
         kind: 'unknown',
-        message: 'Ответ о загрузке не получен. Сначала проверьте, появился ли блокнот в списке',
+        message:
+            'Неизвестно, загрузился ли блокнот. Проверьте, появился ли он в списке, прежде чем загружать снова',
     };
 }
 
@@ -188,7 +189,7 @@ export function ImportNotebookDialog({
     return (
         <Modal
             title="Загрузить блокнот"
-            description="Файл .ipynb станет новым блокнотом: название — имя файла, ячейки — из файла."
+            description="Появится новый блокнот с именем файла без .ipynb. Raw-ячейки не загрузятся"
             initialFocusId={CHOOSE_ID}
             className={styles.modal}
             locked={pending}
@@ -239,7 +240,7 @@ export function ImportNotebookDialog({
                                 </span>
                                 <span key="meta" className={styles.meta} aria-live="polite">
                                     {selection.kind === 'ready'
-                                        ? `${plural(selection.cells, 'ячейка', 'ячейки', 'ячеек')} · ${formatSize(file.size)}`
+                                        ? `В файле ${plural(selection.cells, 'ячейка', 'ячейки', 'ячеек')} · ${formatSize(file.size)}`
                                         : 'Проверяем файл…'}
                                 </span>
                             </div>

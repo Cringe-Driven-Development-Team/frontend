@@ -37,8 +37,6 @@ export function initSession(user: User | null): void {
  */
 export interface AuthError {
     code: string;
-    /** Текст из ответа BFF */
-    message?: string;
     /** Ошибки полей формы */
     fields?: Partial<Record<keyof Credentials, string>>;
 }
@@ -67,7 +65,7 @@ function toAuthError(error: unknown): AuthError {
             },
         };
     }
-    return { code: appCode ?? 'unknown', message: error.message };
+    return { code: appCode ?? 'unknown' };
 }
 
 /** Вход по логину и паролю. */
@@ -116,9 +114,11 @@ export async function changePassword(
 /** Итог выхода: `serverRevocation` от BFF или `failed` — BFF не ответил, выход не подтверждён. */
 export type LogoutResult = Output<'/api/auth/logout'>['serverRevocation'] | 'failed';
 
+const UNKNOWN_REVOCATION = 'Вы вышли в этом браузере. Завершилась ли сессия на сервере, неизвестно';
+
 const REVOCATION_WARNINGS: Partial<Record<LogoutResult, string>> = {
-    unconfirmed: 'Вы вышли в этом браузере. Отзыв сессии на сервере не подтверждён',
-    unknown: 'Вы вышли в этом браузере. Не удалось подтвердить отзыв сессии на сервере',
+    unconfirmed: UNKNOWN_REVOCATION,
+    unknown: UNKNOWN_REVOCATION,
 };
 
 /**
@@ -132,7 +132,7 @@ export async function logout(): Promise<LogoutResult> {
     try {
         ({ serverRevocation: result } = await switchSession(() => api('POST', '/api/auth/logout')));
     } catch {
-        showSnackbar('Не удалось выйти. Проверьте подключение и попробуйте снова');
+        showSnackbar('Не удалось подтвердить выход. Попробуйте снова');
         return 'failed';
     }
     useSessionStore.setState(GUEST);
