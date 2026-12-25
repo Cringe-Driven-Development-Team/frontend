@@ -13,15 +13,15 @@ type State = Consent | 'loading' | 'gone' | 'foreign' | 'error';
 const PROBLEMS = {
     gone: {
         title: 'Запрос больше не действует',
-        text: 'Он истёк, уже завершён или заменён новым. Запустите вход в клиенте ещё раз.',
+        text: 'Он истёк, уже завершён или заменён новым. Начните подключение в приложении заново',
     },
     foreign: {
         title: 'Запрос открыт в другом аккаунте',
-        text: 'Войдите в тот аккаунт или запустите вход в клиенте ещё раз.',
+        text: 'Войдите в тот аккаунт или начните подключение в приложении заново',
     },
     error: {
         title: 'Не удалось загрузить запрос',
-        text: 'Проверьте соединение и попробуйте ещё раз.',
+        text: null,
     },
 };
 
@@ -90,8 +90,8 @@ export function ConsentPage() {
                 setState(refused);
                 return;
             }
-            showSnackbar('Не удалось отправить решение', {
-                label: 'Повторить',
+            showSnackbar('Не удалось отправить ответ', {
+                label: approve ? 'Разрешить доступ' : 'Отказать в доступе',
                 onClick: () => void decide(id, approve),
             });
         }
@@ -114,9 +114,11 @@ export function ConsentPage() {
                         <h1 key="title" className={styles.title}>
                             {problem.title}
                         </h1>
-                        <p key="text" className={styles.text}>
-                            {problem.text}
-                        </p>
+                        {problem.text && (
+                            <p key="text" className={styles.text}>
+                                {problem.text}
+                            </p>
+                        )}
                         {state === 'error' && (
                             <div key="actions" className={styles.actions}>
                                 <Button variant="secondary" onClick={retry}>
@@ -133,8 +135,8 @@ export function ConsentPage() {
                             блокнотами?
                         </h1>
                         <p key="text" className={styles.text}>
-                            {state.client_name} сможет читать блокноты, а где у вас есть право —
-                            редактировать ячейки и запускать код.
+                            {state.client_name} сможет читать блокноты. Там, где у вас есть право на
+                            изменения, приложение сможет редактировать ячейки и запускать код
                         </p>
                         <div key="actions" className={styles.actions}>
                             <Button

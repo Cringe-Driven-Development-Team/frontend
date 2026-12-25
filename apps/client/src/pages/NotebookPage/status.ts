@@ -72,8 +72,12 @@ const SAVE: Partial<Record<SaveStatus, Label>> = {
     saving: { tone: 'progress', text: 'Сохраняем…' },
     saved: { tone: 'success', text: 'Сохранено' },
     error: { tone: 'error', text: 'Не удалось сохранить изменения' },
-    conflict: { tone: 'error', text: 'Конфликт сохранения: файл изменён в другой вкладке' },
+    conflict: { tone: 'error', text: 'Конфликт сохранения: блокнот изменён в другой вкладке' },
 };
+
+/** Предупреждение в обоих окнах завершения окружения. */
+export const STOP_WARNING =
+    'Если код выполняется, он остановится. Переменные и файлы окружения будут потеряны. Сам блокнот останется, правки в нём сохраняются отдельно';
 
 /** Результат последнего исполнения ячейки не записан: её исходник изменился или её удалили. */
 const resultsConflict = (runtime: Runtime): boolean =>
@@ -108,20 +112,25 @@ export type BannerKind =
     | 'notStarted';
 
 /**
+ * Окружение этого блокнота остановлено по квоте.
+ * @param runtime состояние стора окружения
+ */
+export function stoppedByQuota(runtime: Runtime): boolean {
+    const session = own(runtime);
+    return session?.state === 'STOPPED' && session.reason === QUOTA_REASON;
+}
+
+/**
  * Сервер сообщил об исчерпании квоты: отказ запуска 409 или остановка своей сессии по квоте.
  * @param runtime состояние стора окружения
  */
 export function quotaSignal(runtime: Runtime): boolean {
-    const session = own(runtime);
-    return (
-        (runtime.startFailed && runtime.error === 'quota_exhausted') ||
-        (session?.state === 'STOPPED' && session.reason === QUOTA_REASON)
-    );
+    return (runtime.startFailed && runtime.error === 'quota_exhausted') || stoppedByQuota(runtime);
 }
 
 /**
  * Баннер окружения: нет связи, другой блокнот завершает окружение, занято другим блокнотом, ошибка очистки, часы закончились, все
- * окружения заняты, ошибка запуска, завершено по простою, осталось 10 минут, не запущено. Живая
+ * окружения заняты, ошибка запуска, завершено по простою, осталось не больше 10 минут, не запущено. Живая
  * своя сессия без проблем — без баннера: её видно по статусу в шапке.
  * @param runtime состояние стора окружения
  * @param remaining остаток квоты в секундах; `null` — не прочитан
@@ -170,7 +179,7 @@ export interface SettingsGate {
 }
 
 const UNAVAILABLE =
-    'Настройки недоступны: добавление ячеек и запуск всех ячеек отключены. Откройте блокнот заново.';
+    'Не удалось загрузить настройки. Добавлять ячейки и запускать все сразу пока нельзя. Откройте блокнот заново';
 
 /**
  * Ограничения редактора по настройкам OnlineConf: пока их нет, ничего не разрешается по умолчанию.
@@ -236,8 +245,8 @@ const MESSAGE: Partial<Record<RuntimeExecution['state'], string>> = {
     TIMED_OUT: 'Превышено время выполнения',
     CANCELLED: 'Отменено',
     INTERRUPTED: 'Прервано',
-    UNKNOWN: 'Результат неизвестен — код мог выполниться, повторно не запускаем',
-    REJECTED: 'Окружение отклонило выполнение',
+    UNKNOWN: 'Результат неизвестен. Код мог выполниться, автоматически повторять его не будем',
+    REJECTED: 'Окружение не приняло код',
 };
 
 /** Исполнение у кодовой ячейки: что показать в левой колонке и под кодом. */

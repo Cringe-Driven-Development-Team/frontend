@@ -27,6 +27,8 @@ import {
     type BannerKind,
     type CellRun,
     type SettingsGate,
+    STOP_WARNING,
+    stoppedByQuota,
 } from './status';
 import styles from './Runtime.module.css';
 
@@ -154,63 +156,65 @@ export function RuntimeActions({
     );
 }
 
+const QUOTA_STOPPED =
+    'Окружение завершено, его переменные и файлы потеряны, очередь отменена. Результаты выполненных ячеек сохранены';
+
 const BANNER: Record<
     BannerKind,
-    { icon: IconName; title: string; text: string; tone?: 'error' | 'muted' }
+    { icon: IconName; title: string; text?: string; tone?: 'error' | 'muted' }
 > = {
     linkLost: {
         icon: 'alert',
         tone: 'muted',
         title: 'Не удаётся получить обновления',
-        text: 'Показываем последнее известное состояние. Код на сервере может выполняться — после восстановления связи повторно его не запускаем.',
+        text: 'Показываем последнее известное состояние. Код на сервере мог выполниться, автоматически повторять его не будем',
     },
     busy: {
         icon: 'file',
         title: 'Окружение занято другим блокнотом',
-        text: 'Код выполняется в другом блокноте. Завершите там окружение, чтобы запустить его здесь.',
+        text: 'Завершите окружение другого блокнота, чтобы запустить его здесь',
     },
     releasing: {
         icon: 'dot',
         title: 'Завершаем окружение…',
-        text: 'Запуск станет доступен, когда освободится окружение другого блокнота.',
+        text: 'Запуск станет доступен, когда освободится окружение другого блокнота',
     },
     cleanup: {
         icon: 'alert',
         tone: 'error',
         title: 'Не удалось завершить очистку окружения',
-        text: 'Новый запуск станет доступен, когда очистка завершится.',
+        text: 'Новый запуск станет доступен, когда очистка завершится',
     },
     capacityExceeded: {
         icon: 'alert',
         tone: 'muted',
         title: 'Все окружения сейчас заняты',
-        text: 'Запустите окружение ещё раз через несколько минут. Сохранённые ячейки и результаты доступны.',
+        text: 'Запустите окружение ещё раз через несколько минут. Сохранённые ячейки и результаты доступны',
     },
     startFailed: {
         icon: 'alert',
         tone: 'error',
         title: 'Не удалось запустить окружение',
-        text: 'Сохранённые ячейки и результаты доступны, правки сохраняются.',
+        text: 'Сохранённые ячейки и результаты доступны, правки сохраняются',
     },
     quotaLow: {
         icon: 'alert',
-        title: 'Осталось 10 минут исполнения',
-        text: 'Часы на этот месяц почти закончились. Когда они кончатся, окружение завершится — результаты выполненных ячеек сохранятся.',
+        title: 'Осталось не больше 10 минут',
+        text: 'Когда часы на этот месяц закончатся, окружение завершится, его переменные и файлы будут потеряны. Результаты выполненных ячеек сохранятся',
     },
     quotaExhausted: {
         icon: 'dot',
         title: 'Часы на этот месяц закончились',
-        text: 'Окружение завершено, результаты выполненных ячеек сохранены, очередь отменена.',
+        text: 'Запускать код пока нельзя. Сохранённые ячейки и результаты доступны',
     },
     idle: {
         icon: 'dot',
         title: 'Окружение завершено после 15 минут бездействия',
-        text: 'Сохранённые результаты доступны. Переменные в памяти сброшены.',
+        text: 'Переменные и файлы окружения потеряны. Сохранённые результаты доступны',
     },
     notStarted: {
         icon: 'play',
         title: 'Окружение не запущено',
-        text: 'Сохранённые ячейки и результаты доступны.',
     },
 };
 
@@ -242,7 +246,7 @@ function bannerActions(
     return [
         { label: 'Перейти к блокноту', onClick: () => openNotebook(notebookId) },
         {
-            label: stopping ? 'Завершаем…' : 'Завершить блокнот',
+            label: stopping ? 'Завершаем…' : 'Завершить окружение',
             onClick: confirmStop,
             loading: stopping,
             danger: true,
@@ -307,13 +311,11 @@ export function RuntimeBanner({ className, quota }: RuntimeBannerProps) {
     );
     const kind = bannerKind(runtime, remaining);
     if (!kind) return null;
-    const shown =
-        kind === 'quotaExhausted' && quota
-            ? {
-                  ...BANNER[kind],
-                  text: `${BANNER[kind].text} Часы обновятся ${dayMonth(quota.renew)}.`,
-              }
-            : BANNER[kind];
+    const shown = { ...BANNER[kind] };
+    if (kind === 'quotaExhausted') {
+        if (stoppedByQuota(runtime)) shown.text = QUOTA_STOPPED;
+        if (quota) shown.text += `. Часы обновятся ${dayMonth(quota.renew)}`;
+    }
     const actions = bannerActions(
         kind,
         runtime,
@@ -332,14 +334,20 @@ export function RuntimeBanner({ className, quota }: RuntimeBannerProps) {
             )}
             role={shown.tone === 'error' ? 'alert' : 'status'}
         >
-            <Icon key="icon" name={shown.icon} className={styles.icon} />
+            <Icon
+                key="icon"
+                name={shown.icon}
+                className={clsx(styles.icon, !shown.text && styles.single)}
+            />
             <div key="text" className={styles.text}>
                 <p key="title" className={styles.title}>
                     {shown.title}
                 </p>
-                <p key="body" className={styles.body}>
-                    {shown.text}
-                </p>
+                {shown.text && (
+                    <p key="body" className={styles.body}>
+                        {shown.text}
+                    </p>
+                )}
             </div>
             {actions.length > 0 && (
                 <div key="actions" className={styles.bannerActions}>
@@ -373,7 +381,7 @@ export function RuntimeBanner({ className, quota }: RuntimeBannerProps) {
 const STOP_OTHER_CANCEL_ID = 'stop-other-cancel';
 
 /**
- * Подтверждение «Завершить окружение блокнота» с названием блокнота, который занял окружение.
+ * Подтверждение «Завершить окружение другого блокнота?» с названием блокнота, который занял окружение.
  */
 function StopOtherDialog({ notebookId, onClose }: { notebookId: number; onClose: () => void }) {
     const busy = useRuntimeStore().busy !== null;
@@ -389,9 +397,9 @@ function StopOtherDialog({ notebookId, onClose }: { notebookId: number; onClose:
     }, [notebookId]);
     return (
         <Modal
-            title="Завершить окружение блокнота"
+            title="Завершить окружение другого блокнота?"
             lead={name === null ? undefined : <ClampedName key={notebookId} name={name} />}
-            description="Выполнение там остановится, переменные в памяти будут потеряны. Блокнот сохранится."
+            description={STOP_WARNING}
             initialFocusId={STOP_OTHER_CANCEL_ID}
             onClose={onClose}
         >

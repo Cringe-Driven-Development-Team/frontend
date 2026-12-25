@@ -9,7 +9,7 @@ const ROLE_TEXT: Record<ShareRole, string> = { viewer: 'Просмотр', comme
 const ITEMS: { role: ShareRole | null; icon: IconName; label: string }[] = [
     { role: 'viewer', icon: 'user', label: ROLE_TEXT.viewer },
     { role: 'commenter', icon: 'user', label: ROLE_TEXT.commenter },
-    { role: null, icon: 'logout', label: 'Забрать доступ' },
+    { role: null, icon: 'logout', label: 'Отозвать доступ' },
 ];
 
 /** Свойства {@link RoleMenu}. */

@@ -18,7 +18,7 @@ export const HTML_HEADERS = {
 /** Страница 503: Go недоступен. Без скриптов — приложение не запускается. */
 export const UNAVAILABLE_HTML =
     '<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Cellestial</title></head>' +
-    '<body><p>Сервис временно недоступен. Обновите страницу чуть позже.</p></body></html>';
+    '<body><p>Сервис временно недоступен. Обновите страницу чуть позже</p></body></html>';
 
 /**
  * HTML клиента с данными в `<script id="bootstrap" type="application/json">`. JSON сериализуется

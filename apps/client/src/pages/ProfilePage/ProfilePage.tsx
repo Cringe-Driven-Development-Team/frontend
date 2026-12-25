@@ -22,7 +22,7 @@ import styles from './ProfilePage.module.css';
 
 /**
  * Профиль (экран «05. Профиль»): данные из `users.me`, смена аватара, логина и пароля, 2FA,
- * доступ для агентов, выход
+ * доступ внешних приложений, выход
  * со всех устройств. Загруженный пользователь попадает в стор сессии: страница и шапка показывают
  * один логин.
  */
@@ -64,7 +64,7 @@ export function ProfilePage() {
                         key="home"
                         to="/"
                         className={styles.home}
-                        aria-label="Cellestial — на главную"
+                        aria-label="На главную Cellestial"
                     >
                         <Logo />
                     </Link>
@@ -92,12 +92,7 @@ export function ProfilePage() {
                     )}
                     {status === 'loading' && <ProfileSkeleton key="skeleton" />}
                     {status === 'error' && (
-                        <StateBlock
-                            key="error"
-                            error
-                            title="Не удалось загрузить профиль"
-                            description="Проверьте соединение и попробуйте ещё раз."
-                        >
+                        <StateBlock key="error" error title="Не удалось загрузить профиль">
                             <Button variant="secondary" onClick={retry}>
                                 Повторить
                             </Button>

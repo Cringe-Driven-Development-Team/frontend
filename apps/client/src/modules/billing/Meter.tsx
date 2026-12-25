@@ -40,14 +40,14 @@ export function Meter({ label, value, fraction, tone = 'normal', hint, muted }: 
 }
 
 /**
- * Шкала часов исполнения «12,4 из 20 ч» с подсказкой `hint`; цвет — по уровню расхода. Меньше часа
+ * Шкала часов окружения «12,4 из 20 ч» с подсказкой `hint`; цвет — по уровню расхода. Меньше часа
  * расхода — в минутах («3 мин из 20 ч»): десятые часа округляются вниз и показали бы ноль.
  */
 export function HoursMeter({ usage, hint }: { usage: BillingUsage; hint?: string }) {
     const used = usage.used_seconds;
     return (
         <Meter
-            label="Часы исполнения"
+            label="Часы окружения"
             value={`${used > 0 && used < 3600 ? duration(used) : hours(used)} из ${hours(usage.limit_seconds)} ч`}
             fraction={usage.used_seconds / usage.limit_seconds}
             tone={usageLevel(usage)}

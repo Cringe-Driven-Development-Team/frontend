@@ -29,7 +29,7 @@ export function validatePassword(password: string): string | undefined {
     }
     return password.length < PASSWORD.min
         ? `Нужно не меньше ${PASSWORD.min} символов`
-        : `Не больше ${PASSWORD.max} символов`;
+        : `Нужно не больше ${PASSWORD.max} символов`;
 }
 
 /**
@@ -76,11 +76,11 @@ export function authErrorMessage(error: AuthError, mode: AuthMode): string {
         case 'invalid_credentials':
             return 'Неверный логин или пароль';
         case 'invalid_totp':
-            return 'Неверный код. Попробуйте ещё раз';
+            return 'Неверный код. Введите текущий код из приложения';
         case 'login_taken':
             return 'Логин уже занят. Выберите другой';
         case 'validation_error':
-            return error.message ?? 'Проверьте логин и пароль';
+            return 'Проверьте логин и пароль';
         case 'network':
             return 'Нет связи с сервером';
         default:

@@ -32,19 +32,19 @@ export function rolloutHint(
     if (next === null) {
         if (!enabled) {
             return {
-                text: 'Повышать процент можно у включённого флага: включите флаг и сохраните.',
+                text: 'Чтобы повышать процент, включите флаг и сохраните',
                 waiting: false,
             };
         }
-        return { text: saved >= 100 ? 'Флаг раскатан на всех.' : '', waiting: false };
+        return { text: saved >= 100 ? 'Флаг раскатан на всех' : '', waiting: false };
     }
     const at = policy.next_allowed_at === null ? undefined : Date.parse(policy.next_allowed_at);
     if (at !== undefined && now < at) {
         const clock = new Date(at).toLocaleTimeString('ru');
         return {
-            text: `Следующий шаг — ${next}%, доступен с ${clock}: на каждой ступени нужна минута выдержки.`,
+            text: `Следующий шаг: ${next}%, доступен с ${clock}. На каждой ступени нужна минута выдержки`,
             waiting: true,
         };
     }
-    return { text: `Следующий шаг — ${next}%. Повышение только вручную.`, waiting: false };
+    return { text: `Следующий шаг: ${next}%. Процент повышается только вручную`, waiting: false };
 }

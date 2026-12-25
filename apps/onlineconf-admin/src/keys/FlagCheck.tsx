@@ -59,7 +59,7 @@ export function FlagCheck({
             setError(
                 isBffError(cause) && cause.appCode === 'not_found'
                     ? 'Пользователь не найден'
-                    : errorText(cause, 'Не удалось найти пользователя. Попробуйте ещё раз.'),
+                    : errorText(cause, 'Поиск не удался. Нажмите Enter, чтобы повторить'),
             );
         } finally {
             if (!signal.aborted) {
@@ -77,7 +77,7 @@ export function FlagCheck({
                 </h2>
                 <p key="note" className={styles.status} aria-live="polite">
                     {dirty
-                        ? 'По сохранённым настройкам · несохранённые изменения не учитываются'
+                        ? 'По сохранённым настройкам, без ваших последних правок'
                         : 'По сохранённым настройкам'}
                 </p>
             </div>
@@ -148,18 +148,18 @@ function CheckResult({ name, user }: { name: string; user: ConfUser | undefined 
                 appCode === 'forbidden'
                     ? {
                           status: 'failed',
-                          message: 'Не удалось проверить: нет прав администратора OnlineConf.',
+                          message: 'Не удалось проверить: нет прав администратора OnlineConf',
                           retry: false,
                       }
                     : appCode === 'not_found'
                       ? {
                             status: 'failed',
-                            message: 'Не удалось проверить: ключ или пользователь не найден.',
+                            message: 'Не удалось проверить: ключ или пользователь не найден',
                             retry: false,
                         }
                       : {
                             status: 'failed',
-                            message: 'Не удалось проверить. Результат неизвестен.',
+                            message: 'Не удалось проверить флаг',
                             retry: true,
                         },
             );
@@ -185,7 +185,7 @@ function CheckResult({ name, user }: { name: string; user: ConfUser | undefined 
                         key="result"
                         className={clsx(styles.result, state.result.enabled && styles.resultOn)}
                     >
-                        Для {user.login}: {state.result.enabled ? 'включён' : 'выключен'} —{' '}
+                        Для {user.login} флаг {state.result.enabled ? 'включён' : 'выключен'}:{' '}
                         {reasonText(state.result)}
                     </p>
                 )}
@@ -206,8 +206,10 @@ function CheckResult({ name, user }: { name: string; user: ConfUser | undefined 
 
 /** Причина решения словами; само решение принимает сервер. */
 function reasonText({ enabled, reason }: Evaluation): string {
-    if (reason === 'disabled') return 'флаг выключен для всех';
+    if (reason === 'disabled') return 'его выключили для всех';
     if (reason === 'excluded') return 'персональное исключение';
     if (reason === 'included') return 'персональное включение';
-    return enabled ? 'входит в процент раскатки' : 'не входит в процент раскатки';
+    return enabled
+        ? 'пользователь входит в процент раскатки'
+        : 'пользователь не входит в процент раскатки';
 }

@@ -3,7 +3,7 @@ import { isBffError } from '@api/bff';
 import type { WorkspaceDirectory, WorkspaceEvent } from '@cdd/schemas/types';
 import { fileErrorCode, fileErrorText, type WorkspaceFiles } from './api';
 
-const LIST_FAILED = 'Не удалось получить список файлов.';
+const LIST_FAILED = 'Не удалось получить список файлов';
 const parent = (name?: string) => name?.split('/').slice(0, -1).join('/');
 const inBranch = (path: string, branch: string) =>
     branch === '' || path === branch || path.startsWith(`${branch}/`);
@@ -80,7 +80,7 @@ export function useCatalog(
             }
             const tooMany = isBffError(cause) && cause.status === 429;
             const message = tooMany
-                ? 'Файлы открыты в слишком многих вкладках.'
+                ? 'Файлы открыты в слишком многих вкладках. Закройте лишние'
                 : fileErrorText(cause, LIST_FAILED);
             setErrors((current) => new Map(current).set(path, message));
         };
@@ -169,7 +169,7 @@ export function useCatalog(
                     }
                     if (events.events.some((event) => event.type === 'workspace_closed')) {
                         setPages(new Map());
-                        setErrors(new Map([['', 'Окружение завершено.']]));
+                        setErrors(new Map([['', 'Окружение завершено']]));
                         return;
                     }
                     const changed = paths.filter((path) =>

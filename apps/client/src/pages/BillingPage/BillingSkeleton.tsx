@@ -19,7 +19,7 @@ export function BillingSkeleton() {
             </section>
             <section key="sessions" className={styles.section}>
                 <h2 key="title" className={styles.sectionTitle}>
-                    Сессии окружения
+                    История запусков окружения
                 </h2>
                 {[1, 2, 3, 4, 5].map((i) => (
                     <span key={i} className={clsx(styles.skeleton, styles.skeletonText)} />

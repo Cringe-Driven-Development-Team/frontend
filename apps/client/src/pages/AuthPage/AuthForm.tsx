@@ -4,6 +4,7 @@ import { Button } from '@components/Button/Button';
 import { Icon } from '@components/Icon/Icon';
 import { Input } from '@components/Input/Input';
 import { OTP_LENGTH, OtpInput } from '@components/OtpInput/OtpInput';
+import { clsx } from '@cdd-team/clsx';
 import { useRouter, useSearch } from '@cdd-team/router';
 import { login, register } from '@stores/session';
 import { hideSnackbar, showSnackbar } from '@stores/snackbar';
@@ -30,6 +31,8 @@ const NOT_TOUCHED = { login: false, password: false, confirm: false };
 /** Свойства {@link AuthForm}. */
 interface AuthFormProps {
     mode: AuthMode;
+    /** Зачем войти: строка под заголовком на телефоне, где нет луны */
+    reason?: string;
     /** Вход перешёл к шагу кода 2FA или вернулся к логину и паролю */
     onCodeStep?: (active: boolean) => void;
 }
@@ -40,7 +43,7 @@ interface AuthFormProps {
  * Ошибки сервера и сети — в снекбаре: «Повторить» отправляет форму ещё раз.
  * Если у аккаунта 2FA (`two_factor_required`), вход продолжается шагом кода из приложения.
  */
-export function AuthForm({ mode, onCodeStep }: AuthFormProps) {
+export function AuthForm({ mode, reason, onCodeStep }: AuthFormProps) {
     const isRegister = mode === 'register';
     const router = useRouter();
     /** Адрес, на который вернуться после входа; проверен маршрутом */
@@ -216,7 +219,7 @@ export function AuthForm({ mode, onCodeStep }: AuthFormProps) {
                 </h1>
                 <p key="description" className={styles.formDescription}>
                     Введите 6-значный код из Яндекс Ключа или Google Authenticator для аккаунта{' '}
-                    {values.login}.
+                    {values.login}
                 </p>
                 <OtpInput
                     key="code"
@@ -261,13 +264,17 @@ export function AuthForm({ mode, onCodeStep }: AuthFormProps) {
             <h1 key="title" className={styles.formTitle}>
                 {isRegister ? 'Создание аккаунта' : 'Вход'}
             </h1>
+            {reason && (
+                <p key="reason" className={clsx(styles.formDescription, styles.reason)}>
+                    {reason}
+                </p>
+            )}
             <Input
                 key="login"
                 id={fieldId('login')}
                 label="Логин"
                 name="login"
                 value={values.login}
-                placeholder="Введите логин"
                 hint={isRegister ? LOGIN_RULE : undefined}
                 error={errorOf('login')}
                 invalid={credentialsRejected}
@@ -283,7 +290,6 @@ export function AuthForm({ mode, onCodeStep }: AuthFormProps) {
                 type="password"
                 name="password"
                 value={values.password}
-                placeholder="Введите пароль"
                 hint={isRegister ? PASSWORD_RULE : undefined}
                 error={errorOf('password')}
                 disabled={pending}
@@ -301,7 +307,6 @@ export function AuthForm({ mode, onCodeStep }: AuthFormProps) {
                     type="password"
                     name="confirm"
                     value={values.confirm}
-                    placeholder="Ещё раз тот же пароль"
                     error={errorOf('confirm')}
                     disabled={pending}
                     autocomplete="new-password"

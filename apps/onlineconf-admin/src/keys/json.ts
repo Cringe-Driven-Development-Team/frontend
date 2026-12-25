@@ -142,5 +142,5 @@ function syntaxMessage(text: string): string {
         reason = 'лишний текст после значения';
     }
     const line = text.slice(0, position).split('\n').length;
-    return 'Невалидный JSON: строка ' + line + ' — ' + reason;
+    return 'Ошибка в JSON, строка ' + line + ': ' + reason;
 }

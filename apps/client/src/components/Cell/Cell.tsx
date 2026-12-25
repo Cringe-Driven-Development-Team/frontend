@@ -200,7 +200,7 @@ export function Cell({
 }: CellProps) {
     const isCode = cell.kind === 'code';
     const isRaw = cell.kind === 'raw';
-    const placeholder = isCode ? '# Код на Python' : 'Заголовок или описание — Markdown';
+    const placeholder = isCode ? '# Код на Python' : 'Заголовок или описание в Markdown';
     const [mode, setMode] = useState<Mode>({
         value: startEditing ? 'edit' : 'view',
         refocus: startEditing,
@@ -572,18 +572,18 @@ export function Cell({
                 {!readOnly && !isRaw && (
                     <span key="hint" id={hintId} className={styles.hint}>
                         {isCode
-                            ? 'Tab — отступ, Shift+Tab — убрать отступ, Esc и затем Tab — выйти из поля'
+                            ? 'Tab: отступ, Shift+Tab: убрать отступ, Esc и затем Tab: выйти из поля'
                             : tooLarge
-                              ? 'Tab — отступ, Esc и затем Tab — выйти из поля'
+                              ? 'Tab: отступ, Esc и затем Tab: выйти из поля'
                               : editing
-                                ? 'Tab — отступ, Shift+Enter или Esc — показать результат'
-                                : 'Enter или двойной клик — редактировать'}
+                                ? 'Tab: отступ, Shift+Enter или Esc: показать результат'
+                                : 'Enter или двойной клик: редактировать'}
                     </span>
                 )}
                 {tooLarge && (
                     <p key="error" className={styles.error} role="alert">
                         <Icon key="icon" name="alert" />
-                        Превышен размер ячейки — максимум 1 МиБ
+                        Ячейка больше 1 МиБ. Сократите её, чтобы сохранить
                     </p>
                 )}
                 {below && (

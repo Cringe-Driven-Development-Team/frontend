@@ -10,6 +10,7 @@ import { Modal } from '@components/Modal/Modal';
 import { renameMeta } from '@stores/notebook';
 import { stopRuntime, useRuntimeStore } from '@stores/runtime';
 import { showToast } from '@stores/toast';
+import { STOP_WARNING } from './status';
 import styles from './Actions.module.css';
 
 /** Свойства {@link NotebookMenu}. */
@@ -246,7 +247,7 @@ export function TerminateDialog({ onClose }: { onClose: () => void }) {
     return (
         <Modal
             title="Завершить окружение?"
-            description="Выполнение остановится, переменные в памяти будут потеряны. Блокнот сохранится."
+            description={STOP_WARNING}
             initialFocusId={TERMINATE_CANCEL_ID}
             onClose={onClose}
         >
@@ -367,7 +368,7 @@ export function RenameDialog({ notebook, onClose }: RenameDialogProps) {
                 {failed && (
                     <p key="error" className={styles.error} role="alert">
                         <Icon key="icon" name="alert" className={styles.alert} />
-                        <span key="text">Не удалось переименовать блокнот. Попробуйте ещё раз</span>
+                        <span key="text">Не удалось переименовать блокнот</span>
                     </p>
                 )}
                 <div key="actions" className={styles.actions}>

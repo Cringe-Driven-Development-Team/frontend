@@ -110,7 +110,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    height: 20px;
+    min-height: 20px;
     font: var(--font-caption);
     color: var(--color-text-secondary);
 }
@@ -122,9 +122,7 @@
 .messageText {
     flex: 1;
     min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
 }
 
 .disabled {

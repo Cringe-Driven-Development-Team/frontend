@@ -84,7 +84,7 @@ export function CreateKeyModal({
             if (isBffError(cause) && cause.appCode === 'key_name_taken') {
                 setNameError('Ключ уже существует');
             } else {
-                setError(errorText(cause, 'Не удалось создать ключ. Попробуйте ещё раз.'));
+                setError(errorText(cause, 'Не удалось создать ключ'));
             }
         } finally {
             sendingRef.current = false;
@@ -107,7 +107,7 @@ export function CreateKeyModal({
                     name="name"
                     value={name}
                     placeholder={scope + '.имя'}
-                    hint="Латиница, цифры, «.» и «_». Начинается со скоупа, после создания не меняется."
+                    hint="Латиница, цифры, «.» и «_». Начинается со скоупа, после создания не меняется"
                     error={nameError}
                     disabled={loading}
                     autocomplete="off"

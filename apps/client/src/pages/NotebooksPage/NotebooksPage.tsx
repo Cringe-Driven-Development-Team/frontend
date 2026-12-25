@@ -56,16 +56,16 @@ async function loadPage(
 const EMPTY: Record<NotebookListAccess, { title: string; description: string }> = {
     owned: {
         title: 'Своих блокнотов пока нет',
-        description: 'Создайте новый или загрузите готовый .ipynb.',
+        description: 'Создайте новый или загрузите готовый .ipynb',
     },
     shared_with_me: {
         title: 'С вами пока не поделились блокнотами',
-        description: 'Здесь появятся блокноты, в которые вас пригласят.',
+        description: 'Здесь появятся блокноты, в которые вас пригласят',
     },
 };
 
-/** Подзаголовок под приветствием. */
-function subtitle(state: ListState): string {
+/** Подзаголовок под приветствием; пустую главную объясняет заглушка. */
+function subtitle(state: ListState): string | null {
     switch (state.status) {
         case 'loading':
             return 'Загружаем блокноты…';
@@ -73,7 +73,7 @@ function subtitle(state: ListState): string {
             return 'Не удалось загрузить блокноты';
         case 'ready':
             return state.loaded.totalCount === 0
-                ? 'Пока ни одного блокнота'
+                ? null
                 : plural(state.loaded.matchedCount, 'блокнот', 'блокнота', 'блокнотов');
     }
 }
@@ -112,6 +112,8 @@ export function NotebooksPage() {
             hideSnackbar();
         };
     }, [attempt, access]);
+
+    const summary = subtitle(list);
 
     const changeAccess = (next: NotebookListAccess | undefined) => {
         if (next === access) return;
@@ -199,7 +201,7 @@ export function NotebooksPage() {
                         key="home"
                         to="/"
                         className={styles.home}
-                        aria-label="Cellestial — на главную"
+                        aria-label="На главную Cellestial"
                     >
                         <Logo />
                     </Link>
@@ -210,9 +212,11 @@ export function NotebooksPage() {
                         <h1 key="title" className={styles.title}>
                             {isEmpty ? 'Добро пожаловать на орбиту' : 'С возвращением на орбиту'}
                         </h1>
-                        <p key="subtitle" className={styles.subtitle}>
-                            {subtitle(list)}
-                        </p>
+                        {summary && (
+                            <p key="subtitle" className={styles.subtitle}>
+                                {summary}
+                            </p>
+                        )}
                     </div>
                     {!isEmpty && (
                         <div key="actions" className={styles.listActions}>
@@ -273,7 +277,7 @@ export function NotebooksPage() {
                     <StateBlock
                         key="empty"
                         title="Блокнотов пока нет"
-                        description="Создайте первый или загрузите готовый .ipynb — он откроется сразу. Python и популярные библиотеки уже установлены."
+                        description="Создайте новый или загрузите готовый .ipynb. Python и популярные библиотеки уже установлены"
                         actionsClassName={styles.emptyActions}
                     >
                         <Button key="import" icon="upload" variant="secondary" onClick={openImport}>

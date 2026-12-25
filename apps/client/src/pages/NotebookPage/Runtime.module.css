@@ -82,6 +82,12 @@
     margin-top: 4px;
     color: var(--color-primary-text);
 
+    /* баннер из одного заголовка: значок на его строке */
+    &.single {
+        align-self: center;
+        margin-top: 0;
+    }
+
     .error & {
         color: var(--color-error);
     }
@@ -215,10 +221,6 @@
 
 .spin {
     animation: spin 1.2s linear infinite;
-
-    @media (prefers-reduced-motion: reduce) {
-        animation: none;
-    }
 }
 
 @keyframes spin {

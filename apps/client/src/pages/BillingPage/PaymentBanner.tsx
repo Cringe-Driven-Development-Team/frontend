@@ -25,7 +25,7 @@ interface PaymentBannerProps {
     paymentId: string;
     /** Номер возврата на вкладку: со сменой платёж проверяется и опрашивается заново */
     refresh: number;
-    /** «Попробовать снова» после отказа: окно оплаты того же тарифа */
+    /** «Открыть условия оплаты» после отмены или отказа: окно оплаты того же тарифа */
     onRetry: (plan: BillingPaidPlan) => void;
     /** Платёж завершился (успех или отказ, в том числе продление): страница перечитывает подписку */
     onSettled: () => void;
@@ -33,24 +33,28 @@ interface PaymentBannerProps {
 
 type Shown = Exclude<PaymentNotice, 'succeeded' | null>;
 
-/** Тексты баннеров по кадрам «Ждём подтверждения банка» и «Оплата не прошла». */
+/** Тексты баннеров: причину отмены и отказа сервер не сообщает, поэтому она не называется. */
 const TEXT: Record<Shown, { title: string; text: string; error?: true }> = {
     pending: {
-        title: 'Ждём подтверждения банка',
-        text: 'Обычно это занимает до минуты. Тариф сменится, как только банк подтвердит оплату — страницу можно закрыть.',
+        title: 'Ждём подтверждения оплаты',
+        text: 'Тариф сменится, когда оплата подтвердится. Страницу можно закрыть',
     },
     continue: {
         title: 'Оплата не завершена',
         // сервер сверяет платёж с ЮKassa фоном: сразу после оплаты он ещё может ждать подтверждения
-        text: 'Если вы уже оплатили, тариф сменится в течение минуты. Если нет — продолжите оплату в ЮKassa.',
+        text: 'Если вы уже оплатили, дождитесь подтверждения. Если нет, продолжите оплату в ЮKassa',
     },
     verification: {
-        title: 'Не удалось получить ответ банка',
-        text: 'Тариф сменится, только если оплата подтвердится.',
+        title: 'Результат оплаты пока неизвестен',
+        text: 'Тариф сменится, если она подтвердится. Не платите повторно',
+    },
+    canceled: {
+        title: 'Платёж отменён',
+        text: 'Тариф не изменился',
     },
     failed: {
         title: 'Оплата не прошла',
-        text: 'Банк отклонил платёж, деньги не списаны. Попробуйте ещё раз или оплатите другой картой.',
+        text: 'Тариф не изменился',
         error: true,
     },
 };
@@ -92,12 +96,13 @@ export function PaymentBanner({ paymentId, refresh, onRetry, onSettled }: Paymen
                 sessionStorage.setItem(PAYMENT_SHOWN_KEY, paymentId);
                 setState(null);
                 if (payment.kind === 'purchase') {
-                    showToast(`Оплата прошла — тариф ${PLAN_NAME[payment.plan]} подключён`);
+                    showToast(`Оплата прошла, тариф ${PLAN_NAME[payment.plan]} подключён`);
                 }
                 onSettled();
                 return;
             }
-            if (notice === 'failed') sessionStorage.setItem(PAYMENT_SHOWN_KEY, paymentId);
+            if (notice === 'failed' || notice === 'canceled')
+                sessionStorage.setItem(PAYMENT_SHOWN_KEY, paymentId);
             // успех без тоста, впервые замеченный во вкладке: подписка, прочитанная параллельно,
             // могла опередить подтверждение — страница перечитывает её один раз
             if (payment.status === 'succeeded' && !shown) {
@@ -130,6 +135,7 @@ export function PaymentBanner({ paymentId, refresh, onRetry, onSettled }: Paymen
     if (!state) return null;
     const { payment, notice } = state;
     const text = TEXT[notice];
+    const purchase = payment.kind === 'purchase';
     // тариф платежа может отличаться от действующего: «Оплата Pro не завершена» при подключённом Lite
     const title =
         notice === 'continue' ? `Оплата ${PLAN_NAME[payment.plan]} не завершена` : text.title;
@@ -144,7 +150,9 @@ export function PaymentBanner({ paymentId, refresh, onRetry, onSettled }: Paymen
                     {title}
                 </p>
                 <p key="text" className={styles.text}>
-                    {text.text}
+                    {notice === 'verification' && !purchase
+                        ? 'Тариф продлится, если она подтвердится. Не платите повторно'
+                        : text.text}
                 </p>
             </div>
             {notice === 'continue' && payment.confirmation_url && (
@@ -157,14 +165,15 @@ export function PaymentBanner({ paymentId, refresh, onRetry, onSettled }: Paymen
                     Продолжить оплату
                 </Button>
             )}
-            {notice === 'failed' && (
+            {/* действующий тариф повторно не купить: после сбоя продления условий нет */}
+            {(notice === 'failed' || notice === 'canceled') && purchase && (
                 <Button
                     key="retry"
                     variant="secondary"
                     className={styles.action}
                     onClick={() => onRetry(payment.plan)}
                 >
-                    Попробовать снова
+                    Открыть условия оплаты
                 </Button>
             )}
             {notice === 'pending' && !waiting && (
@@ -174,7 +183,7 @@ export function PaymentBanner({ paymentId, refresh, onRetry, onSettled }: Paymen
                     className={styles.action}
                     onClick={() => setRound((n) => n + 1)}
                 >
-                    Проверить снова
+                    Проверить статус платежа
                 </Button>
             )}
         </section>

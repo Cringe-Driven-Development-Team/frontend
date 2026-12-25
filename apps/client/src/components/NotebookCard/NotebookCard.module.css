@@ -77,11 +77,6 @@
     white-space: pre;
 }
 
-.empty {
-    font: var(--font-caption);
-    color: var(--color-text-secondary);
-}
-
 .body {
     display: flex;
     flex: 1;

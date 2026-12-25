@@ -32,13 +32,13 @@ export function forward(pager: Pager): Pager | 'load' {
 }
 
 /**
- * Подпись «7–12 из 35 сессий» открытой страницы.
+ * Подпись «7–12 из 35 запусков» открытой страницы.
  * @param pager состояние истории
  */
 export function range(pager: Pager): string {
     const page = pager.pages[pager.index]!;
     const from = pager.pages.slice(0, pager.index).reduce((sum, p) => sum + p.items.length, 0);
-    return `${from + 1}–${from + page.items.length} из ${plural(page.total, 'сессии', 'сессий', 'сессий')}`;
+    return `${from + 1}–${from + page.items.length} из ${plural(page.total, 'запуска', 'запусков', 'запусков')}`;
 }
 
 /**

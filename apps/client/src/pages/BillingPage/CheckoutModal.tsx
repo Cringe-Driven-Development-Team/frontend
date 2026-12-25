@@ -128,20 +128,19 @@ export function CheckoutModal({ plan, onClose, onPaymentKnown }: CheckoutModalPr
             const code = isBffError(e) ? e.appCode : undefined;
             if (code === 'billing_quote_stale') {
                 setAttempt((n) => n + 1);
-                setError('Условия обновились. Проверьте их и оплатите ещё раз.');
+                setError('Условия обновились. Проверьте их до оплаты');
             } else if (code === 'billing_payment_in_progress') {
                 onClose();
                 onPaymentKnown();
             } else if (code === 'billing_plan_unavailable') {
-                setError('Этот тариф сейчас нельзя купить.');
+                setError('Этот тариф сейчас нельзя купить');
                 onPaymentKnown();
             } else if (code === 'billing_recurring_unavailable') {
                 setAttempt((n) => n + 1);
-                setError('Автопродление недоступно. Проверьте обновлённые условия.');
-            } else if (retryable(e)) {
-                setError('Оплата временно недоступна. Попробуйте позже.');
+                setError('Автопродление недоступно. Проверьте обновлённые условия');
             } else {
-                setError('Не удалось создать платёж. Попробуйте ещё раз.');
+                // платёж мог уже создаться: ключ идемпотентности прежний, повтор вернёт его же
+                setError('Не удалось перейти к оплате. Повтор не создаст второй платёж');
             }
         }
     };
@@ -155,7 +154,7 @@ export function CheckoutModal({ plan, onClose, onPaymentKnown }: CheckoutModalPr
     return (
         <Modal
             title={`Перейти на ${name}?`}
-            description={`${name} начнёт действовать сразу после оплаты, квота посчитается заново.`}
+            description={`${name} начнёт действовать, когда оплата подтвердится. Квота посчитается заново`}
             initialFocusId={CANCEL_ID}
             locked={paying}
             onClose={close}
@@ -169,7 +168,7 @@ export function CheckoutModal({ plan, onClose, onPaymentKnown }: CheckoutModalPr
             )}
             {quote === 'error' && (
                 <p key="quote-error" className={styles.error} role="alert">
-                    Не удалось получить условия.{' '}
+                    Не удалось получить условия{' '}
                     <button
                         key="retry"
                         type="button"
@@ -182,7 +181,7 @@ export function CheckoutModal({ plan, onClose, onPaymentKnown }: CheckoutModalPr
             )}
             {quote === 'unavailable' && (
                 <p key="quote-unavailable" className={styles.error} role="alert">
-                    Этот тариф сейчас нельзя купить.
+                    Этот тариф сейчас нельзя купить
                 </p>
             )}
             {typeof quote === 'object' && (
@@ -192,7 +191,7 @@ export function CheckoutModal({ plan, onClose, onPaymentKnown }: CheckoutModalPr
                         <span key="value" className={styles.value}>
                             {name} ·{' '}
                             {plural(Math.floor(quote.limit_seconds / 3600), 'час', 'часа', 'часов')}{' '}
-                            исполнения
+                            работы окружения
                         </span>
                     </div>
                     <div key="today" className={styles.row}>
@@ -232,7 +231,7 @@ export function CheckoutModal({ plan, onClose, onPaymentKnown }: CheckoutModalPr
                     disabled={paying || typeof quote !== 'object'}
                     onClick={() => typeof quote === 'object' && pay(quote)}
                 >
-                    {error && !paying && typeof quote === 'object' ? 'Повторить' : 'Оплатить'}
+                    Оплатить
                 </Button>
             </div>
         </Modal>

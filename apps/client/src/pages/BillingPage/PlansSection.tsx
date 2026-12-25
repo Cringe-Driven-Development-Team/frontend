@@ -100,7 +100,7 @@ export function PlansSection({ subscription, plans, onBuy, onCancel }: PlansSect
                                     'часа',
                                     'часов',
                                 )}{' '}
-                                исполнения
+                                работы окружения
                                 <br />
                                 {profileResources(plan.resource_profile) ?? 'Ресурсы уточняются'}
                             </p>

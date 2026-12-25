@@ -21,7 +21,7 @@ const CONTINUE_ID = 'two-factor-continue';
 const CODE_ID = 'two-factor-code';
 const PASSWORD_ID = 'two-factor-password';
 const KEY_ID = 'two-factor-key';
-const INVALID_CODE = 'Неверный код. Попробуйте ещё раз';
+const INVALID_CODE = 'Неверный код. Введите текущий код из приложения';
 
 const appCodeOf = (error: unknown): string | undefined =>
     isBffError(error) ? error.appCode : undefined;
@@ -90,7 +90,7 @@ export function TwoFactorSection() {
                         <p key="status" className={styles.authenticatorStatus}>
                             {enabled
                                 ? 'Подключено. При входе потребуется код'
-                                : 'Не подключено. Для входа достаточно пароля'}
+                                : 'Не подключено. Для входа достаточно логина и пароля'}
                         </p>
                     </div>
                     <Button
@@ -173,7 +173,7 @@ function EnableModal({ setup, onClose }: EnableModalProps) {
                 setError(INVALID_CODE);
                 return;
             }
-            showSnackbar('Не удалось подключить 2FA', {
+            showSnackbar('Не удалось подтвердить подключение 2FA', {
                 label: 'Повторить',
                 onClick: () => void confirm(value),
             });
@@ -188,7 +188,7 @@ function EnableModal({ setup, onClose }: EnableModalProps) {
         return (
             <Modal
                 title="Подтвердите подключение"
-                description="Введите 6-значный код из приложения."
+                description="Введите 6-значный код из приложения"
                 initialFocusId={CODE_ID}
                 onClose={close}
             >
@@ -241,8 +241,8 @@ function EnableModal({ setup, onClose }: EnableModalProps) {
             title="Подключите приложение"
             description={
                 keyOnly
-                    ? 'Добавьте ключ в Яндекс Ключ или Google Authenticator.'
-                    : 'Отсканируйте QR-код в Яндекс Ключе или Google Authenticator и нажмите «Продолжить».'
+                    ? 'Добавьте ключ в Яндекс Ключ или Google Authenticator'
+                    : 'Отсканируйте QR-код в Яндекс Ключе или Google Authenticator и нажмите «Продолжить»'
             }
             initialFocusId={CONTINUE_ID}
             onBack={keyOnly ? () => setStep('qr') : undefined}
@@ -317,18 +317,18 @@ function EnableModal({ setup, onClose }: EnableModalProps) {
                                 </p>
                             )}
                             <ol key="steps" className={styles.keySteps}>
-                                <li key="1">1. В аутентификаторе выберите «Добавить вручную».</li>
-                                <li key="2">2. Вставьте ключ и назовите аккаунт Cellestial.</li>
-                                <li key="3">3. Вернитесь сюда и нажмите «Продолжить».</li>
+                                <li key="1">1. В аутентификаторе выберите «Добавить вручную»</li>
+                                <li key="2">2. Вставьте ключ и назовите аккаунт Cellestial</li>
+                                <li key="3">3. Вернитесь сюда и нажмите «Продолжить»</li>
                             </ol>
                             <p key="hint" className={styles.keyHint}>
-                                Если приложение попросит тип ключа, выберите «По времени».
+                                Если приложение попросит тип ключа, выберите «По времени»
                             </p>
                         </div>
                     )}
                     {!keyOnly && (
                         <p key="note" className={styles.qrNote}>
-                            2FA включится только после проверки кода из приложения.
+                            2FA включится только после проверки кода из приложения
                         </p>
                     )}
                 </div>
@@ -402,10 +402,10 @@ function DisableModal({ onClose }: DisableModalProps) {
                 code === 'validation_error' ||
                 (isBffError(failure) && failure.code === 'BAD_REQUEST')
             ) {
-                // отказ проверки запроса (BFF или Go) не подтверждает, что 2FA уже отключена
-                fieldError('Запрос не прошёл проверку. Проверьте пароль и попробуйте ещё раз');
+                // так Go отвечает, когда 2FA не включена, но отказ проверки запроса выглядит так же
+                fieldError('Возможно, 2FA уже отключена. Обновите страницу');
             } else {
-                showSnackbar('Не удалось отключить 2FA', {
+                showSnackbar('Не удалось подтвердить отключение 2FA', {
                     label: 'Повторить',
                     onClick: () => void disable(),
                 });
@@ -416,7 +416,7 @@ function DisableModal({ onClose }: DisableModalProps) {
     return (
         <Modal
             title="Отключить 2FA?"
-            description="Введите текущий пароль. После отключения для входа будет достаточно логина и пароля."
+            description="Введите текущий пароль. После отключения для входа будет достаточно логина и пароля"
             initialFocusId={PASSWORD_ID}
             onClose={() => !pending && onClose()}
         >
@@ -435,7 +435,6 @@ function DisableModal({ onClose }: DisableModalProps) {
                     type="password"
                     name="password"
                     value={password}
-                    placeholder="Введите пароль"
                     error={error}
                     disabled={pending}
                     autocomplete="current-password"
@@ -449,7 +448,7 @@ function DisableModal({ onClose }: DisableModalProps) {
                 />
                 <div key="actions" className={styles.dialogActions}>
                     <Button key="cancel" variant="secondary" disabled={pending} onClick={onClose}>
-                        Отменить
+                        Отмена
                     </Button>
                     <Button
                         key="disable"

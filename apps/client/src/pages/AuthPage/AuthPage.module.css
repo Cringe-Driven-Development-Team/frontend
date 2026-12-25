@@ -124,6 +124,11 @@
     overflow-wrap: anywhere;
 }
 
+/* Только на телефоне: на широком экране тот же текст на луне */
+.reason {
+    display: none;
+}
+
 .back {
     display: inline-flex;
     align-items: center;
@@ -183,6 +188,10 @@
     .side,
     .moon {
         display: none;
+    }
+
+    .reason {
+        display: block;
     }
 
     .switch {

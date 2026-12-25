@@ -81,7 +81,7 @@ export function BillingPage() {
                         key="home"
                         to="/"
                         className={styles.home}
-                        aria-label="Cellestial — на главную"
+                        aria-label="На главную Cellestial"
                     >
                         <Logo />
                     </Link>
@@ -98,12 +98,7 @@ export function BillingPage() {
                     </div>
                     {data === 'loading' && <BillingSkeleton key="skeleton" />}
                     {data === 'error' && (
-                        <StateBlock
-                            key="error"
-                            error
-                            title="Не удалось загрузить тариф"
-                            description="Проверьте соединение и попробуйте ещё раз."
-                        >
+                        <StateBlock key="error" error title="Не удалось загрузить тариф">
                             <Button variant="secondary" onClick={retry}>
                                 Повторить
                             </Button>

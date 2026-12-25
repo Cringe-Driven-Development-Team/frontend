@@ -11,13 +11,13 @@ export type ImportSelection =
  */
 export async function inspectNotebookFile(file: File): Promise<ImportSelection> {
     if (!/\.ipynb$/i.test(file.name)) return { error: 'Нужен файл с расширением .ipynb' };
-    if (file.size === 0) return { error: 'Файл пуст' };
+    if (file.size === 0) return { error: 'Файл пустой' };
     if (file.size > NOTEBOOK_IMPORT_FILE_BYTES) return { error: 'Файл больше 128 МиБ' };
 
     const name = file.name.replace(/\.ipynb$/i, '').trim();
     if (name.length === 0 || [...name].length > 128) {
         return {
-            error: 'Переименуйте файл. Название блокнота должно содержать от 1 до 128 символов',
+            error: 'Переименуйте файл. В названии блокнота должно быть от 1 до 128 символов',
         };
     }
 
@@ -27,7 +27,7 @@ export async function inspectNotebookFile(file: File): Promise<ImportSelection> 
             new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()),
         );
     } catch {
-        return { error: 'Не удалось прочитать JSON в файле .ipynb' };
+        return { error: 'Не удалось прочитать файл. Он повреждён или это не блокнот Jupyter' };
     }
     if (
         document === null ||
@@ -35,7 +35,7 @@ export async function inspectNotebookFile(file: File): Promise<ImportSelection> 
         !('cells' in document) ||
         !Array.isArray(document.cells)
     ) {
-        return { error: 'В файле отсутствует массив cells' };
+        return { error: 'В файле нет списка ячеек. Проверьте, что это блокнот Jupyter' };
     }
     const nbformat = 'nbformat' in document ? document.nbformat : undefined;
     return {

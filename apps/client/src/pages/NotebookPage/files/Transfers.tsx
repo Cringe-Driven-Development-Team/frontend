@@ -41,8 +41,8 @@ type Download = {
     error?: string;
 };
 
-const DOWNLOAD_FAILED = 'Не удалось скачать файл.';
-const UPLOAD_FAILED = 'Не удалось загрузить файл.';
+const DOWNLOAD_FAILED = 'Не удалось скачать файл';
+const UPLOAD_FAILED = 'Не удалось загрузить файл';
 /** Сколько виден снекбар с ошибкой загрузки: причина остаётся в строке файла */
 const ERROR_MS = 5000;
 const QUOTA_EXCEEDED = 'quota_exceeded';
@@ -277,7 +277,9 @@ export function useTransfers(sessionId: string, files: WorkspaceFiles, lifetime:
                         ['not_found', 'workspace_closed'].includes(fileErrorCode(cause) ?? '')
                     )
                         return;
-                    setNotice(fileErrorText(cause, 'Не удалось освободить скачивание.'));
+                    setNotice(
+                        fileErrorText(cause, 'Файл изменился, но отменить его передачу не удалось'),
+                    );
                 });
             }
         },
@@ -293,7 +295,7 @@ export function useTransfers(sessionId: string, files: WorkspaceFiles, lifetime:
             dismissDownload(id);
         } catch (cause) {
             if (!lifetime.aborted) {
-                setNotice(fileErrorText(cause, 'Не удалось отменить скачивание.'));
+                setNotice(fileErrorText(cause, 'Не удалось отменить скачивание'));
             }
         }
     };
@@ -348,7 +350,7 @@ function RenameUpload({
     return (
         <Modal
             title="Файл с таким именем уже существует"
-            description="Введите другое имя, чтобы сохранить оба файла."
+            description="Введите другое имя, чтобы сохранить оба файла"
             initialFocusId="files-conflict-name"
             onClose={onClose}
         >

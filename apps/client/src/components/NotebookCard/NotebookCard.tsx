@@ -36,11 +36,7 @@ export function NotebookCard({ notebook, onDelete }: NotebookCardProps) {
             onPointerMove={trackPointer}
         >
             <div key="peek" className={styles.peek} aria-hidden="true">
-                {notebook.preview_code === '' ? (
-                    <p key="empty" className={styles.empty}>
-                        Нет кода для превью
-                    </p>
-                ) : (
+                {notebook.preview_code !== '' && (
                     <pre key="code" className={styles.code}>
                         <Python key="code" source={notebook.preview_code} />
                     </pre>
@@ -69,7 +65,7 @@ export function NotebookCard({ notebook, onDelete }: NotebookCardProps) {
                     {notebook.has_active_session && (
                         <p key="session" className={styles.session}>
                             <Icon key="icon" name="dot" size={12} />
-                            <span key="label">Активная сессия</span>
+                            <span key="label">Окружение активно</span>
                         </p>
                     )}
                 </Link>
