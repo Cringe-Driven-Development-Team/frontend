@@ -122,7 +122,7 @@ export function ConflictDialog() {
                         disabled={saving}
                         onClick={() => choose('server')}
                     >
-                        Загрузить актуальную версию
+                        Оставить актуальную версию
                     </Button>
                     <p key="warning" className={styles.warning}>
                         Ваши несохранённые изменения в этом блокноте будут потеряны

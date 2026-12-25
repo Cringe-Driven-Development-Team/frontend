@@ -337,6 +337,7 @@ export function Thread({ notebookId, cellId, canComment, className }: ThreadProp
                 <Button
                     key="older"
                     variant="secondary"
+                    className={styles.older}
                     loading={feed.older}
                     onClick={() => {
                         if (feed.cursor !== null) loadOlder(feed.cursor);

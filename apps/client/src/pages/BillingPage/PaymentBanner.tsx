@@ -135,6 +135,7 @@ export function PaymentBanner({ paymentId, refresh, onRetry, onSettled }: Paymen
     if (!state) return null;
     const { payment, notice } = state;
     const text = TEXT[notice];
+    const purchase = payment.kind === 'purchase';
     // тариф платежа может отличаться от действующего: «Оплата Pro не завершена» при подключённом Lite
     const title =
         notice === 'continue' ? `Оплата ${PLAN_NAME[payment.plan]} не завершена` : text.title;
@@ -149,7 +150,9 @@ export function PaymentBanner({ paymentId, refresh, onRetry, onSettled }: Paymen
                     {title}
                 </p>
                 <p key="text" className={styles.text}>
-                    {text.text}
+                    {notice === 'verification' && !purchase
+                        ? 'Тариф продлится, если она подтвердится. Не платите повторно'
+                        : text.text}
                 </p>
             </div>
             {notice === 'continue' && payment.confirmation_url && (
@@ -162,7 +165,8 @@ export function PaymentBanner({ paymentId, refresh, onRetry, onSettled }: Paymen
                     Продолжить оплату
                 </Button>
             )}
-            {(notice === 'failed' || notice === 'canceled') && (
+            {/* действующий тариф повторно не купить: после сбоя продления условий нет */}
+            {(notice === 'failed' || notice === 'canceled') && purchase && (
                 <Button
                     key="retry"
                     variant="secondary"

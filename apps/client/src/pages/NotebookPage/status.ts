@@ -112,20 +112,25 @@ export type BannerKind =
     | 'notStarted';
 
 /**
+ * Окружение этого блокнота остановлено по квоте.
+ * @param runtime состояние стора окружения
+ */
+export function stoppedByQuota(runtime: Runtime): boolean {
+    const session = own(runtime);
+    return session?.state === 'STOPPED' && session.reason === QUOTA_REASON;
+}
+
+/**
  * Сервер сообщил об исчерпании квоты: отказ запуска 409 или остановка своей сессии по квоте.
  * @param runtime состояние стора окружения
  */
 export function quotaSignal(runtime: Runtime): boolean {
-    const session = own(runtime);
-    return (
-        (runtime.startFailed && runtime.error === 'quota_exhausted') ||
-        (session?.state === 'STOPPED' && session.reason === QUOTA_REASON)
-    );
+    return (runtime.startFailed && runtime.error === 'quota_exhausted') || stoppedByQuota(runtime);
 }
 
 /**
  * Баннер окружения: нет связи, другой блокнот завершает окружение, занято другим блокнотом, ошибка очистки, часы закончились, все
- * окружения заняты, ошибка запуска, завершено по простою, осталось 10 минут, не запущено. Живая
+ * окружения заняты, ошибка запуска, завершено по простою, осталось не больше 10 минут, не запущено. Живая
  * своя сессия без проблем — без баннера: её видно по статусу в шапке.
  * @param runtime состояние стора окружения
  * @param remaining остаток квоты в секундах; `null` — не прочитан

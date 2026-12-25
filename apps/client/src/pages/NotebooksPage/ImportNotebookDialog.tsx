@@ -47,10 +47,10 @@ function createImportOperation() {
 
 const formatSize = (bytes: number): string =>
     bytes >= 1024 * 1024
-        ? `${new Intl.NumberFormat('ru', { maximumFractionDigits: 1 }).format(bytes / (1024 * 1024))} МиБ`
+        ? `${new Intl.NumberFormat('ru', { maximumFractionDigits: 1 }).format(bytes / (1024 * 1024))}\u00a0МиБ`
         : bytes >= 1024
-          ? `${Math.round(bytes / 1024)} КиБ`
-          : `${bytes} Б`;
+          ? `${Math.round(bytes / 1024)}\u00a0КиБ`
+          : `${bytes}\u00a0Б`;
 
 /** Лимит ячеек импорта в Workspace: 413 не различает его с лимитами объёма содержимого. */
 const MAX_IMPORT_CELLS = 100;
@@ -169,9 +169,7 @@ export function ImportNotebookDialog({
                 body: { name: selection.name, file: selection.file },
             });
             if (!operation.isAlive()) return;
-            const skipped = skipped_raw_cells
-                ? `. Пропущено ${plural(skipped_raw_cells, 'raw-ячейка', 'raw-ячейки', 'raw-ячеек')}`
-                : '';
+            const skipped = skipped_raw_cells ? `. Raw-ячеек пропущено: ${skipped_raw_cells}` : '';
             showToast(`Блокнот «${notebook.name}» загружен${skipped}`);
             void navigate({ to: '/notebooks/$notebookId', params: { notebookId: notebook.id } });
         } catch (error) {

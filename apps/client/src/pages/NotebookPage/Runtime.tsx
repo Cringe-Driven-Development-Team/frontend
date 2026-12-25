@@ -28,6 +28,7 @@ import {
     type CellRun,
     type SettingsGate,
     STOP_WARNING,
+    stoppedByQuota,
 } from './status';
 import styles from './Runtime.module.css';
 
@@ -155,6 +156,9 @@ export function RuntimeActions({
     );
 }
 
+const QUOTA_STOPPED =
+    'Окружение завершено, его переменные и файлы потеряны, очередь отменена. Результаты выполненных ячеек сохранены';
+
 const BANNER: Record<
     BannerKind,
     { icon: IconName; title: string; text?: string; tone?: 'error' | 'muted' }
@@ -201,7 +205,7 @@ const BANNER: Record<
     quotaExhausted: {
         icon: 'dot',
         title: 'Часы на этот месяц закончились',
-        text: 'Окружение завершено, очередь отменена. Результаты выполненных ячеек сохранены',
+        text: 'Запускать код пока нельзя. Сохранённые ячейки и результаты доступны',
     },
     idle: {
         icon: 'dot',
@@ -307,13 +311,11 @@ export function RuntimeBanner({ className, quota }: RuntimeBannerProps) {
     );
     const kind = bannerKind(runtime, remaining);
     if (!kind) return null;
-    const shown =
-        kind === 'quotaExhausted' && quota
-            ? {
-                  ...BANNER[kind],
-                  text: `${BANNER[kind].text}. Часы обновятся ${dayMonth(quota.renew)}`,
-              }
-            : BANNER[kind];
+    const shown = { ...BANNER[kind] };
+    if (kind === 'quotaExhausted') {
+        if (stoppedByQuota(runtime)) shown.text = QUOTA_STOPPED;
+        if (quota) shown.text += `. Часы обновятся ${dayMonth(quota.renew)}`;
+    }
     const actions = bannerActions(
         kind,
         runtime,
@@ -332,7 +334,11 @@ export function RuntimeBanner({ className, quota }: RuntimeBannerProps) {
             )}
             role={shown.tone === 'error' ? 'alert' : 'status'}
         >
-            <Icon key="icon" name={shown.icon} className={styles.icon} />
+            <Icon
+                key="icon"
+                name={shown.icon}
+                className={clsx(styles.icon, !shown.text && styles.single)}
+            />
             <div key="text" className={styles.text}>
                 <p key="title" className={styles.title}>
                     {shown.title}

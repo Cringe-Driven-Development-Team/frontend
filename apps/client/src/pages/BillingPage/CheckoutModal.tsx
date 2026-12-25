@@ -138,11 +138,9 @@ export function CheckoutModal({ plan, onClose, onPaymentKnown }: CheckoutModalPr
             } else if (code === 'billing_recurring_unavailable') {
                 setAttempt((n) => n + 1);
                 setError('Автопродление недоступно. Проверьте обновлённые условия');
-            } else if (retryable(e)) {
-                setError('Оплата временно недоступна. Попробуйте позже');
             } else {
-                // платёж мог уже создаться: сбой бывает и при ожидании ссылки
-                setError('Не удалось перейти к оплате');
+                // платёж мог уже создаться: ключ идемпотентности прежний, повтор вернёт его же
+                setError('Не удалось перейти к оплате. Повтор не создаст второй платёж');
             }
         }
     };

@@ -173,7 +173,7 @@ function EnableModal({ setup, onClose }: EnableModalProps) {
                 setError(INVALID_CODE);
                 return;
             }
-            showSnackbar('Не удалось подключить 2FA', {
+            showSnackbar('Не удалось подтвердить подключение 2FA', {
                 label: 'Повторить',
                 onClick: () => void confirm(value),
             });
@@ -402,10 +402,10 @@ function DisableModal({ onClose }: DisableModalProps) {
                 code === 'validation_error' ||
                 (isBffError(failure) && failure.code === 'BAD_REQUEST')
             ) {
-                // отказ проверки запроса (BFF или Go) не подтверждает, что 2FA уже отключена
-                fieldError('Не удалось отключить 2FA. Проверьте пароль');
+                // так Go отвечает, когда 2FA не включена, но отказ проверки запроса выглядит так же
+                fieldError('Возможно, 2FA уже отключена. Обновите страницу');
             } else {
-                showSnackbar('Не удалось отключить 2FA', {
+                showSnackbar('Не удалось подтвердить отключение 2FA', {
                     label: 'Повторить',
                     onClick: () => void disable(),
                 });

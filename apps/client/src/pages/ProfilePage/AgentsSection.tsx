@@ -20,7 +20,7 @@ const expiryDate = (iso: string): string => {
     return `${expiry.format(date)} ${date.getFullYear()}`;
 };
 
-/** Раздел «Доступ для агентов»: действующие подключения внешних MCP-клиентов и их отзыв. */
+/** Раздел «Доступ внешних приложений»: действующие подключения внешних MCP-клиентов и их отзыв. */
 export function AgentsSection() {
     const [grants, setGrants] = useState<Grant[] | 'loading' | 'error'>('loading');
     const [attempt, setAttempt] = useState(0);
