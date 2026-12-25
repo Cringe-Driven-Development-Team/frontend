@@ -31,7 +31,7 @@ export function CancelModal({ subscription, plans, onClose, onCanceled }: Cancel
     const until = dayMonth(subscription.paid_until ?? subscription.period_end);
     const free = plans.find((plan) => plan.id === 'free');
     const freeHours = free
-        ? `: ${plural(Math.floor(free.limit_seconds / 3600), 'час', 'часа', 'часов')} исполнения в месяц`
+        ? `: ${plural(Math.floor(free.limit_seconds / 3600), 'час', 'часа', 'часов')} работы окружения в месяц`
         : '';
 
     const cancel = async () => {
@@ -50,14 +50,14 @@ export function CancelModal({ subscription, plans, onClose, onCanceled }: Cancel
     return (
         <Modal
             title="Отменить подписку?"
-            description={`${name} будет действовать до ${until}, затем тариф сменится на Free${freeHours}.`}
+            description={`${name} будет действовать до ${until}, затем тариф сменится на Free${freeHours}`}
             initialFocusId={KEEP_ID}
             locked={canceling}
             onClose={onClose}
         >
             {error && (
                 <p key="error" className={styles.error} role="alert">
-                    Не удалось отменить подписку. Попробуйте ещё раз.
+                    Не удалось отменить подписку
                 </p>
             )}
             <div key="actions" className={styles.actions}>

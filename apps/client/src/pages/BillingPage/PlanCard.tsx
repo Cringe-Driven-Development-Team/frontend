@@ -9,8 +9,8 @@ import { HoursMeter, Meter } from '@modules/billing/Meter';
 import {
     dayMonth,
     filesValue,
-    hours,
     PLAN_NAME,
+    quotaTime,
     resources,
     usageLevel,
 } from '@modules/billing/format';
@@ -20,22 +20,22 @@ import styles from './BillingPage.module.css';
 
 /** Совет при расходе от 80%: следующий тариф; у Pro его нет. */
 const ADVICE: Record<BillingPlan, string> = {
-    free: ' Если часов не хватит, перейдите на Lite.',
-    lite: ' Если часов не хватит, перейдите на Pro.',
+    free: '. Если часов не хватит, перейдите на Lite',
+    lite: '. Если часов не хватит, перейдите на Pro',
     pro: '',
 };
 
 /**
- * Строка под шкалой часов: остаток от 80% или недоступность исполнения.
+ * Строка под шкалой часов: остаток от 80% или недоступность запуска.
  * @param usage квота периода
  */
 function hoursHint(usage: BillingUsage): string | undefined {
     const renew = dayMonth(usage.period_end);
     switch (usageLevel(usage)) {
         case 'warning':
-            return `Осталось ${hours(usage.remaining_seconds)} ч до ${renew}.${ADVICE[usage.plan]}`;
+            return `До ${renew} осталось ${quotaTime(usage.remaining_seconds)}${ADVICE[usage.plan]}`;
         case 'exhausted':
-            return `Исполнение недоступно до ${renew}. Блокноты можно открывать, редактировать и скачивать.`;
+            return `Часы закончились, код нельзя запускать до ${renew}. Блокноты можно открывать, редактировать и скачивать`;
         case 'normal':
             return undefined;
     }
@@ -105,8 +105,8 @@ export function PlanCard({ usage, subscription, plans, onUpgrade, onCancel }: Pl
                 </span>
             </div>
             <p key="note" className={styles.caption}>
-                Часы идут, пока окружение запущено, включая простой до автоматического завершения.
-                Место для файлов есть, пока окружение запущено, и освобождается при его завершении.
+                Часы расходуются, пока окружение запущено, даже если код не выполняется. Когда
+                окружение завершится, файлы удалятся, а место освободится
             </p>
         </section>
     );

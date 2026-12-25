@@ -43,6 +43,14 @@ export function duration(seconds: number): string {
 }
 
 /**
+ * Время квоты «19,9 ч»; меньше шести минут — «5 мин», «меньше минуты»: десятые часа показали бы ноль.
+ * @param seconds время в секундах
+ */
+export function quotaTime(seconds: number): string {
+    return seconds > 0 && seconds < 360 ? duration(seconds) : `${hours(seconds)} ч`;
+}
+
+/**
  * Место для файлов: занято и всего; без данных — остановлено или неизвестно, не ноль.
  * @param env окружение из квоты
  */
@@ -83,8 +91,8 @@ export const STOP_LABEL: Record<
     { text: string; error?: true }
 > = {
     manual: { text: 'Вручную' },
-    idle: { text: 'По простою' },
-    quota: { text: 'По лимиту', error: true },
+    idle: { text: 'Из-за бездействия' },
+    quota: { text: 'Закончились часы', error: true },
     startup_error: { text: 'Ошибка запуска', error: true },
     environment_error: { text: 'Ошибка окружения', error: true },
 };

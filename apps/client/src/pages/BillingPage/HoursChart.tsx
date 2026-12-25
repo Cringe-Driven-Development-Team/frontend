@@ -1,6 +1,6 @@
 import { clsx } from '@cdd-team/clsx';
 import type { BillingUsage } from '@cdd/schemas/types';
-import { axisLabels, chartDays, dayMonth, hours, shortDate } from '@modules/billing/format';
+import { axisLabels, chartDays, dayMonth, quotaTime, shortDate } from '@modules/billing/format';
 import styles from './BillingPage.module.css';
 
 /**
@@ -21,14 +21,14 @@ export function HoursChart({ usage }: { usage: BillingUsage }) {
     return (
         <section
             className={styles.section}
-            aria-label={`Часы по дням: использовано ${hours(usage.used_seconds)} ч за период`}
+            aria-label={`Часы по дням: за период использовано ${quotaTime(usage.used_seconds)}`}
         >
             <div key="title" className={styles.titleRow}>
                 <h2 key="name" className={styles.sectionTitle}>
                     Часы по дням
                 </h2>
                 <p key="range" className={clsx(styles.caption, styles.range)}>
-                    {dayMonth(usage.period_start)} — {dayMonth(`${days.at(-1)!.date}T00:00:00Z`)}
+                    {dayMonth(usage.period_start)} – {dayMonth(`${days.at(-1)!.date}T00:00:00Z`)}
                 </p>
             </div>
             <div key="bars" className={styles.bars} aria-hidden="true">

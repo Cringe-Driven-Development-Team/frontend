@@ -71,7 +71,7 @@ export function PlanSection() {
             )}
             {typeof usage === 'object' && <HoursMeter key="hours" usage={usage} />}
             <Link key="more" to="/billing" className={buttonClassName('secondary')}>
-                Подробнее
+                Тариф и использование
             </Link>
         </section>
     );

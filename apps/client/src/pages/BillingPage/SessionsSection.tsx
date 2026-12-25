@@ -16,7 +16,7 @@ import styles from './BillingPage.module.css';
 const loadPage = (cursor?: string) =>
     api('GET', '/api/billing/usage/sessions', { params: { query: cursor ? { cursor } : {} } });
 
-/** «Сессии окружения»: от новых к старым, по страницам «Назад / Далее». */
+/** «История запусков окружения»: от новых к старым, по страницам «Назад / Далее». */
 export function SessionsSection() {
     const [pager, setPager] = useState<Pager | null>(null);
     const [status, setStatus] = useState<'loading' | 'error' | 'ready'>('loading');
@@ -48,7 +48,7 @@ export function SessionsSection() {
     return (
         <section className={styles.section} aria-labelledby="billing-sessions">
             <h2 key="title" id="billing-sessions" className={styles.sectionTitle}>
-                Сессии окружения
+                История запусков окружения
             </h2>
             {!pager && status === 'loading' && (
                 <div key="skeleton" className={styles.sections} aria-hidden="true">
@@ -59,8 +59,8 @@ export function SessionsSection() {
             )}
             {page && page.total === 0 && (
                 <p key="empty" className={styles.caption}>
-                    Сессий пока нет. Запустите окружение в любом блокноте — здесь появится, когда и
-                    сколько оно работало.
+                    Запусков пока нет. Запустите окружение в любом блокноте, и здесь появятся время
+                    начала и длительность его работы
                 </p>
             )}
             {page && page.items.length > 0 && (
@@ -119,7 +119,7 @@ export function SessionsSection() {
             )}
             {status === 'error' && (
                 <div key="error" className={styles.sessionsError} role="alert">
-                    <p key="text">Не удалось загрузить историю сессий.</p>
+                    <p key="text">Не удалось загрузить историю запусков</p>
                     <Button variant="secondary" onClick={() => load(pager)}>
                         Повторить
                     </Button>

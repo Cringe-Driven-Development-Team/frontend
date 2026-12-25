@@ -7,7 +7,7 @@ import styles from './StateBlock.module.css';
 /** Свойства {@link StateBlock}. */
 interface StateBlockProps {
     title: string;
-    description: string;
+    description?: string;
     /** Type=Error: иконка ошибки вместо планеты */
     error?: boolean;
     /** Кнопки под описанием */
@@ -34,9 +34,11 @@ export function StateBlock({
             <h2 key="title" className={styles.title}>
                 {title}
             </h2>
-            <p key="description" className={styles.description}>
-                {description}
-            </p>
+            {description && (
+                <p key="description" className={styles.description}>
+                    {description}
+                </p>
+            )}
             {children && (
                 <div key="actions" className={clsx(styles.actions, actionsClassName)}>
                     {children}
