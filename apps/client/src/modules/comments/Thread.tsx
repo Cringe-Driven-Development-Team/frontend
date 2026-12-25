@@ -228,7 +228,7 @@ export function Thread({ notebookId, cellId, canComment, className }: ThreadProp
                 setFeed((current) =>
                     current.status === 'ready' ? { ...current, older: false } : current,
                 );
-                showSnackbar('Не удалось загрузить ранние комментарии');
+                showSnackbar('Не удалось загрузить предыдущие комментарии');
             },
         );
     };
@@ -327,12 +327,7 @@ export function Thread({ notebookId, cellId, canComment, className }: ThreadProp
                 </div>
             )}
             {feed.status === 'error' && (
-                <StateBlock
-                    key="error"
-                    title="Не удалось загрузить комментарии"
-                    description="Проверьте подключение и попробуйте ещё раз."
-                    error
-                >
+                <StateBlock key="error" title="Не удалось загрузить комментарии" error>
                     <Button variant="secondary" onClick={() => setAttempt((n) => n + 1)}>
                         Повторить
                     </Button>
@@ -347,7 +342,7 @@ export function Thread({ notebookId, cellId, canComment, className }: ThreadProp
                         if (feed.cursor !== null) loadOlder(feed.cursor);
                     }}
                 >
-                    Показать ранние
+                    Показать предыдущие комментарии
                 </Button>
             )}
             {feed.status === 'ready' && hasItems && (

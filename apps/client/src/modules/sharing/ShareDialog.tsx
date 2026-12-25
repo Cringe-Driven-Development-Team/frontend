@@ -33,7 +33,7 @@ const successText = (change: Change): string | undefined => {
 };
 
 const failureText = (change: Change): string => {
-    if ('invite' in change) return 'Не удалось выдать доступ';
+    if ('invite' in change) return `Не удалось выдать доступ пользователю ${change.invite}`;
     if ('link' in change)
         return change.link ? 'Не удалось создать ссылку' : 'Не удалось удалить ссылку';
     return 'Не удалось изменить доступ';
@@ -346,8 +346,8 @@ export function ShareDialog({ notebookId, onClose }: ShareDialogProps) {
                         </h3>
                         <p key="hint" className={styles.text}>
                             {linkUrl
-                                ? 'Любой, у кого есть ссылка, после входа откроет блокнот только для чтения. В «Есть доступ» он не попадает.'
-                                : 'Создайте ссылку: любой, кто откроет её после входа, увидит блокнот только для чтения.'}
+                                ? 'Блокнот откроет любой, кто перейдёт по ссылке и войдёт в аккаунт. В списке «Есть доступ» он не появится. Ссылка даёт только чтение и не меняет персональные права'
+                                : 'По ссылке блокнот откроет любой, кто войдёт в аккаунт. Ссылка даёт только чтение и не меняет персональные права'}
                         </p>
                         {linkUrl ? (
                             <div key="row" className={styles.linkRow}>

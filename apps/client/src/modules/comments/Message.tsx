@@ -169,7 +169,7 @@ export function Message({ comment, onSave, onDelete }: MessageProps) {
                 <Modal
                     key="confirm"
                     title="Удалить комментарий?"
-                    description="Комментарий исчезнет из обсуждения ячейки. Это действие нельзя отменить."
+                    description="Комментарий будет удалён навсегда"
                     initialFocusId={cancelId}
                     locked={deleting}
                     onClose={() => setConfirming(false)}
