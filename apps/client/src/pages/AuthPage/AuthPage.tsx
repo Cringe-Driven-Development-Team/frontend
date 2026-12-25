@@ -37,7 +37,8 @@ const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: r
  * Вход и регистрация (экраны «01. Вход» и «02. Регистрация»): карточка с формой и луной. Режим
  * берётся из адреса: `/login` или `/register`. При смене режима луна сразу едет на другую сторону,
  * а содержимое гаснет и подменяется на середине пути, когда луна его накрывает. На телефоне луны
- * нет: под формой ссылка на другой режим. На шаге кода 2FA («08. Вход с 2FA») луна остаётся без
+ * нет: под формой ссылка на другой режим, а при входе по ссылке или ради согласия MCP под
+ * заголовком — зачем войти. На шаге кода 2FA («08. Вход с 2FA») луна остаётся без
  * текста, на телефоне — только форма.
  */
 export function AuthPage() {
@@ -66,7 +67,7 @@ export function AuthPage() {
         return () => clearTimeout(show);
     }, [fading, mode, shownMode]);
 
-    const nextPitch = sharedPath(next) ? SHARED_PITCH : CONSENT_PITCH;
+    const nextPitch = next ? (sharedPath(next) ? SHARED_PITCH : CONSENT_PITCH) : undefined;
     const showRegister = shownMode === 'register';
     const card = useRef<HTMLDivElement>(null);
     const className = clsx(
@@ -84,7 +85,12 @@ export function AuthPage() {
             <div key="card" ref={card} className={styles.card}>
                 <Moon key="moon" className={styles.moon} />
                 <div key="form" className={styles.formPane}>
-                    <AuthForm key={shownMode} mode={shownMode} onCodeStep={setCodeStep} />
+                    <AuthForm
+                        key={shownMode}
+                        mode={shownMode}
+                        reason={showRegister ? undefined : nextPitch}
+                        onCodeStep={setCodeStep}
+                    />
                     <div key="switch" className={styles.switch}>
                         <p key="title" className={styles.switchTitle}>
                             {showRegister ? 'Уже есть аккаунт?' : 'Ещё нет аккаунта?'}
@@ -106,7 +112,7 @@ export function AuthPage() {
                                 {showRegister ? 'Уже есть аккаунт?' : 'Ещё нет аккаунта?'}
                             </h2>
                             <p key="pitch" className={styles.facePitch}>
-                                {showRegister ? REGISTER_PITCH : next ? nextPitch : LOGIN_PITCH}
+                                {showRegister ? REGISTER_PITCH : (nextPitch ?? LOGIN_PITCH)}
                             </p>
                         </div>
                         <Link
