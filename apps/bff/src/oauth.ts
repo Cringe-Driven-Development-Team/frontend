@@ -8,7 +8,7 @@ import { getRequestId } from './session/session.ts';
 /** Страница 400: параметры OAuth не приняты. На `redirect_uri` не ведём — он не проверен. */
 const INVALID_HTML =
     '<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Cellestial</title></head>' +
-    '<body><p>Запрос на подключение неверный. Запустите вход в клиенте ещё раз.</p></body></html>';
+    '<body><p>Запрос на подключение неверный. Начните подключение в приложении заново</p></body></html>';
 
 /**
  * `GET /oauth/authorize`: создаёт запрос согласия в Workspace, привязывает его к браузеру cookie и

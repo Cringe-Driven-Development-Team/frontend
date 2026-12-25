@@ -28,13 +28,13 @@ try {
     started = true;
 } catch (error) {
     console.error(error);
-    container.textContent = 'Не удалось запустить приложение. Обновите страницу.';
+    container.textContent = 'Не удалось запустить приложение. Обновите страницу';
 }
 
 // BFF не смог продлить сессию: гость и вход, прежние данные с экрана уходят вместе с маршрутом
 onSessionLost(() => {
     loseSession();
-    showToast('Сессия закончилась — войдите снова', 'info');
+    showToast('Сессия закончилась. Войдите снова', 'info');
     // с публичной ссылки и согласия MCP после входа возвращаемся обратно
     const next = loginReturnPath(location.pathname);
     void router.navigate({ to: '/login', search: next ? { next } : {}, replace: true });
