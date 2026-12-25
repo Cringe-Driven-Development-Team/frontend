@@ -30,8 +30,8 @@ interface DeleteNotebookDialogProps {
 }
 
 const STOP_FIRST = {
-    home: 'Откройте блокнот и нажмите „Завершить окружение“, затем повторите удаление.',
-    editor: 'Выберите ⋯ → „Завершить окружение“, затем снова ⋯ → „Удалить блокнот“.',
+    home: 'Откройте блокнот, выберите ⋯ → «Завершить окружение» и повторите удаление',
+    editor: 'Выберите ⋯ → «Завершить окружение», затем снова ⋯ → «Удалить блокнот»',
 };
 
 /**
@@ -125,7 +125,7 @@ export function DeleteNotebookDialog({
             <Modal
                 title="Удалить блокнот?"
                 lead={name}
-                description="Все ячейки и сохранённые результаты будут удалены навсегда. Это действие нельзя отменить."
+                description="Все ячейки и сохранённые результаты будут удалены навсегда"
                 initialFocusId={CANCEL_ID}
                 locked={sending}
                 onClose={close}
@@ -134,7 +134,7 @@ export function DeleteNotebookDialog({
                     {failed && (
                         <p key="error" className={styles.error} role="alert">
                             <Icon key="icon" name="alert" className={styles.alert} />
-                            <span key="text">Не удалось удалить блокнот. Попробуйте ещё раз</span>
+                            <span key="text">Не удалось удалить блокнот</span>
                         </p>
                     )}
                     <div key="actions" className={styles.actions}>
@@ -166,7 +166,7 @@ export function DeleteNotebookDialog({
             <Modal
                 title="Дождитесь завершения окружения"
                 lead={name}
-                description="Сервер ещё завершает работу с блокнотом. Повторите удаление через несколько секунд."
+                description="Сервер ещё завершает работу с блокнотом. Повторите удаление через несколько секунд"
                 initialFocusId={CLOSE_ID}
                 locked={sending}
                 onClose={close}
@@ -206,7 +206,7 @@ export function DeleteNotebookDialog({
             description={
                 gate === 'stopFirst'
                     ? STOP_FIRST[place]
-                    : 'Удаление станет доступно здесь, когда окружение завершится.'
+                    : 'Когда окружение завершится, блокнот можно будет удалить'
             }
             initialFocusId={openNotebook ? CLOSE_ID : PRIMARY_ID}
             onClose={onClose}
@@ -231,7 +231,7 @@ export function DeleteNotebookDialog({
                     </>
                 ) : (
                     <Button key="ok" id={PRIMARY_ID} onClick={onClose}>
-                        Понятно
+                        Закрыть
                     </Button>
                 )}
             </div>

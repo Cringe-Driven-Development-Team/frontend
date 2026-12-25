@@ -103,8 +103,9 @@ function Panel({
                     />
                 </header>
                 <p key="hint" className={styles.hint}>
-                    Файлы лежат рядом с кодом ячеек: data/x.csv. Они исчезнут при завершении
-                    окружения, в том числе по неактивности. Перезапуск ядра сохраняет файлы.
+                    Файлы лежат рядом с кодом ячеек, например data/x.csv. Когда окружение
+                    завершится, в том числе из-за бездействия, они удалятся. После перезапуска ядра
+                    файлы останутся
                 </p>
                 {children}
             </section>
@@ -153,7 +154,7 @@ function Dropzone({
                 <div key="error" role="alert">
                     <strong key="title">Файл слишком большой</strong>
                     <p key="size">
-                        {oversized.name} — {formatFileSize(oversized.size)}. {limit}.
+                        {oversized.name}, {formatFileSize(oversized.size)}. {limit}
                     </p>
                 </div>
                 <button
@@ -424,7 +425,7 @@ function WorkspacePanel({ sessionId, open, onClose }: PanelProps & { sessionId: 
 
     const toggle = (entry: WorkspaceEntry) => {
         if (!paths.includes(entry.path) && paths.length >= 64) {
-            setActionError('Закройте одну из открытых папок.');
+            setActionError('Открыто слишком много папок. Закройте одну из них');
             return;
         }
         setActionError('');
@@ -457,9 +458,9 @@ function WorkspacePanel({ sessionId, open, onClose }: PanelProps & { sessionId: 
         } catch (cause) {
             if (lifetime.signal.aborted) return;
             if (!recursive && fileErrorCode(cause) === 'not_empty') {
-                setActionError('В каталоге появились файлы. Обновите список перед удалением.');
+                setActionError('В папке появились файлы. Обновите список перед удалением');
             } else {
-                setActionError(fileErrorText(cause, 'Не удалось удалить файл или каталог.'));
+                setActionError(fileErrorText(cause, 'Не удалось удалить файл или папку'));
             }
             setConfirmation(null);
             catalog.refresh();
@@ -476,7 +477,9 @@ function WorkspacePanel({ sessionId, open, onClose }: PanelProps & { sessionId: 
         const items = [...event.dataTransfer.items];
         const hasDirectory = items.some((item) => item.webkitGetAsEntry?.()?.isDirectory);
         if (hasDirectory) {
-            setActionError('Перетащите файлы по одному или упакуйте папку в архив.');
+            setActionError(
+                'Папки загружать нельзя. Перетащите файлы из папки или упакуйте её в архив',
+            );
             return;
         }
         setActionError('');
@@ -582,7 +585,7 @@ function WorkspacePanel({ sessionId, open, onClose }: PanelProps & { sessionId: 
                 <Modal
                     key="confirm"
                     title="Удалить папку?"
-                    description="Все вложенные файлы и папки будут удалены."
+                    description="Все вложенные файлы и папки будут удалены"
                     lead={confirmation.name}
                     initialFocusId="keep-workspace-folder"
                     locked={deleting}
@@ -626,12 +629,12 @@ export function FilesPanel({ open, onClose }: PanelProps) {
         runtime.busy !== 'start' &&
         (!runtime.session || own?.state === 'STOPPED' || own?.state === 'FAILED');
     const message = canStart
-        ? 'Окружение не запущено: загрузка недоступна.'
+        ? 'Чтобы работать с файлами, запустите окружение'
         : releasing
-          ? 'Окружение завершается.'
+          ? 'Окружение завершается'
           : runtime.session && !own
-            ? 'Окружение занято другим блокнотом.'
-            : 'Окружение ещё не готово. Файлы пока недоступны.';
+            ? 'Окружение занято другим блокнотом'
+            : 'Окружение ещё не готово. Файлы пока недоступны';
     return (
         <Panel onClose={onClose}>
             <div className={styles.body}>

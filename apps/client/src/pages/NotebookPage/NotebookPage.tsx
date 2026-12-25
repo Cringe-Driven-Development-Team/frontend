@@ -119,7 +119,7 @@ const ADD_CODE_ID = 'add-code';
 /** Тексты снекбара по ошибкам сохранения блокнота */
 const ERRORS = {
     save: 'Не удалось сохранить изменения',
-    too_many_cells: 'Достигнут лимит ячеек — больше добавить нельзя',
+    too_many_cells: 'Достигнут лимит ячеек',
     settings_unavailable: 'Настройки недоступны, ячейка не добавлена',
     notebook_gone: 'Блокнот недоступен: возможно, его удалили',
 };
@@ -127,10 +127,10 @@ const ERRORS = {
 /** Тексты снекбара по ошибкам команд окружения */
 const RUNTIME_ERRORS: Record<Exclude<RuntimeError, 'quota_exhausted'>, string> = {
     network: 'Не удалось отправить команду окружению',
-    queue_full: 'Очередь исполнения переполнена — повторите позже',
+    queue_full: 'Очередь выполнения заполнена. Повторите позже',
     unavailable: 'Окружение сейчас недоступно',
-    conflict: 'Код ячейки изменился — проверьте его и запустите снова',
-    too_large: 'Превышен размер ячейки — максимум 1 МиБ',
+    conflict: 'Код ячейки изменился. Проверьте его и запустите снова',
+    too_large: 'Ячейка больше 1 МиБ. Сократите её, чтобы запустить',
     failed: 'Не удалось выполнить команду окружения',
     stopFailed: 'Не удалось остановить выполнение',
     interruptFailed: 'Не удалось остановить выполнение',
@@ -591,7 +591,7 @@ function NotebookView({ source }: { source: Source }) {
     };
     const title =
         load === 'loading'
-            ? 'Загрузка блокнота…'
+            ? 'Загружаем блокнот…'
             : load === 'error'
               ? 'Не удалось загрузить блокнот'
               : load === 'missing'
@@ -716,7 +716,9 @@ function NotebookView({ source }: { source: Source }) {
                         {ready && (
                             <p key="meta" className={styles.meta}>
                                 <span key="count">
-                                    {`${plural(cells.length, 'ячейка', 'ячейки', 'ячеек')} · ${commentsLabel(totalComments(commentCounts, cells))}`}
+                                    {plural(cells.length, 'ячейка', 'ячейки', 'ячеек')}
+                                    {view?.comments !== 'none' &&
+                                        ` · ${commentsLabel(totalComments(commentCounts, cells))}`}
                                 </span>
                                 {/* на узком экране бейдж в ряду шапки сжал бы название */}
                                 {view?.badge && narrow && <Badge key="badge">{view.badge}</Badge>}
@@ -787,7 +789,7 @@ function NotebookView({ source }: { source: Source }) {
                     <StateBlock
                         key="missing"
                         title="Ссылка не работает"
-                        description="Блокнот удалён или владелец отключил публичную ссылку."
+                        description="Блокнот удалён или владелец удалил публичную ссылку"
                     >
                         <Button onClick={() => navigate({ to: '/' })}>К моим блокнотам</Button>
                     </StateBlock>
@@ -906,18 +908,12 @@ function NotebookView({ source }: { source: Source }) {
                         )}
                     </div>
                 )}
-                {isEmpty && readOnly && (
-                    <StateBlock
-                        key="empty-read"
-                        title="В блокноте пусто"
-                        description="Здесь пока нет ячеек."
-                    />
-                )}
+                {isEmpty && readOnly && <StateBlock key="empty-read" title="В блокноте пусто" />}
                 {isEmpty && !readOnly && (
                     <StateBlock
                         key="empty"
                         title="В блокноте пусто"
-                        description="Добавьте первую ячейку с кодом или текстом."
+                        description="Добавьте первую ячейку с кодом или текстом"
                         actionsClassName={styles.chips}
                     >
                         <AddCellChips disabled={addDisabled} onAdd={handleAdd} />
