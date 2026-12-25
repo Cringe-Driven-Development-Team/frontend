@@ -82,7 +82,7 @@ export function UserList({
             setError(
                 isBffError(cause) && cause.appCode === 'not_found'
                     ? 'Пользователь не найден'
-                    : errorText(cause, 'Не удалось найти пользователя. Попробуйте ещё раз.'),
+                    : errorText(cause, 'Поиск не удался. Нажмите Enter, чтобы повторить'),
             );
         } finally {
             if (!signal.aborted) {

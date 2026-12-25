@@ -62,13 +62,13 @@ function KeyDetails({ name }: { name: string }) {
         return (
             <StateBlock
                 title="Ключ не найден"
-                description="Проверьте имя или вернитесь к списку ключей."
+                description="Проверьте название или вернитесь к списку ключей"
             />
         );
     }
     if (result.status !== 'ready') {
         return (
-            <StateBlock error title="Не удалось загрузить ключ" description="Попробуйте ещё раз.">
+            <StateBlock error title="Не удалось загрузить ключ">
                 <Button
                     variant="secondary"
                     onClick={() => {

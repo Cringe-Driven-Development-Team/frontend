@@ -40,7 +40,7 @@ export function DeleteKey({ name, disabled }: { name: string; disabled: boolean 
             if (!(isBffError(cause) && cause.appCode === 'not_found')) {
                 sendingRef.current = false;
                 setSending(false);
-                setError(errorText(cause, 'Не удалось удалить ключ. Попробуйте ещё раз.'));
+                setError(errorText(cause, 'Не удалось удалить ключ'));
                 return;
             }
         }
@@ -59,7 +59,7 @@ export function DeleteKey({ name, disabled }: { name: string; disabled: boolean 
                     key="confirm"
                     title="Удалить ключ?"
                     lead={name}
-                    description="Сервисы перестанут получать его значение и перейдут на значение по умолчанию. Это действие нельзя отменить."
+                    description="Сервисы перейдут на значение по умолчанию. Отменить удаление нельзя"
                     initialFocusId={CANCEL_ID}
                     locked={sending}
                     onClose={close}

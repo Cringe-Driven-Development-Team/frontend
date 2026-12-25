@@ -229,11 +229,7 @@ export function KeysPage() {
             <div key="results" aria-busy={state === 'loading'}>
                 {state === 'loading' && <p aria-live="polite">Загружаем ключи…</p>}
                 {state === 'failed' && (
-                    <StateBlock
-                        error
-                        title="Не удалось загрузить ключи"
-                        description="Попробуйте ещё раз."
-                    >
+                    <StateBlock error title="Не удалось загрузить ключи">
                         <Button
                             variant="secondary"
                             onClick={() =>
@@ -280,7 +276,7 @@ function KeyResults({
         return (
             <StateBlock
                 title="Ключей пока нет"
-                description="Здесь появятся конфиги и флаги OnlineConf."
+                description="Здесь появятся конфиги и флаги OnlineConf"
             />
         );
     }
@@ -291,11 +287,11 @@ function KeyResults({
                 <h2 key="title">Ничего не найдено</h2>
                 <p key="description" className={styles.detail}>
                     {search
-                        ? `Нет ключей с «${search}» в названии. Проверьте написание или сбросьте фильтры.`
-                        : 'Нет ключей с такими параметрами. Сбросьте фильтры.'}
+                        ? `Нет ключей с «${search}» в названии. Проверьте написание или сбросьте фильтры`
+                        : 'Нет ключей с такими параметрами'}
                 </p>
                 <Button key="reset" variant="secondary" onClick={onReset}>
-                    Сбросить поиск
+                    Сбросить поиск и фильтры
                 </Button>
             </div>
         );

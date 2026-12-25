@@ -113,7 +113,7 @@ export function FlagForm({
             });
             if (!form.current?.isConnected) return;
             if (updated.type !== 'flag' || updated.name !== card.name) {
-                setError('Сервер вернул данные другого ключа. Обновите страницу.');
+                setError('Сервер вернул данные другого ключа. Обновите страницу');
                 return;
             }
             fill(updated);
@@ -122,12 +122,12 @@ export function FlagForm({
             if (!form.current?.isConnected) return;
             if (isBffError(cause) && cause.appCode === 'rollout_step_not_allowed') {
                 setError(
-                    'Этот шаг раскатки сейчас недоступен: выдержка ещё идёт или процент уже изменили. Показано актуальное состояние.',
+                    'Перейти на этот процент пока нельзя: минута выдержки не прошла или процент уже изменили. Показаны актуальные настройки',
                 );
                 await reload();
                 return;
             }
-            setError(errorText(cause, 'Не удалось сохранить флаг. Попробуйте ещё раз.'));
+            setError(errorText(cause, 'Не удалось сохранить флаг'));
         } finally {
             sendingRef.current = false;
             if (form.current?.isConnected) setLoading(false);
@@ -135,7 +135,7 @@ export function FlagForm({
     };
 
     const status = pending
-        ? 'Добавьте пользователя по Enter или очистите поле'
+        ? 'Нажмите Enter, чтобы добавить пользователя, или очистите поле'
         : dirty
           ? 'Есть несохранённые изменения'
           : 'Нет несохранённых изменений';
@@ -163,7 +163,7 @@ export function FlagForm({
                 </span>
             </label>
             <p key="enabled-hint" id="flag-enabled-hint" className={styles.toggleHint}>
-                Если выключить, флаг не работает ни у кого; процент и списки сохранятся.
+                Если выключить, флаг перестанет работать у всех. Процент и списки сохранятся
             </p>
             <fieldset key="rollout" className={styles.rollout} aria-describedby="flag-rollout-hint">
                 <legend key="label" className={styles.status}>
@@ -196,9 +196,9 @@ export function FlagForm({
                     })}
                 </div>
                 <p key="hint" id="flag-rollout-hint" className={styles.status} aria-live="polite">
-                    {hint.text} Снизить процент или выключить флаг можно сразу. Пользователь
-                    попадает в раскатку по хэшу userID и ключа — при увеличении процента уже
-                    включённые остаются.
+                    {hint.text && hint.text + '. '}Снизить процент или выключить флаг можно сразу.
+                    Кто попадёт в раскатку, зависит от хэша userID и ключа. При увеличении процента
+                    уже включённые пользователи останутся
                 </p>
             </fieldset>
             <UserList

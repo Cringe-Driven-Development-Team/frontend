@@ -47,7 +47,7 @@ export function ConfigForm({ card, onSaved }: { card: Config; onSaved: (card: Co
             });
             if (!form.current?.isConnected) return;
             if (updated.type !== 'config' || updated.name !== card.name) {
-                setError('Сервер вернул данные другого ключа. Обновите страницу.');
+                setError('Сервер вернул данные другого ключа. Обновите страницу');
                 return;
             }
             const next = formatOf(updated.value);
@@ -57,7 +57,7 @@ export function ConfigForm({ card, onSaved }: { card: Config; onSaved: (card: Co
             onSaved(updated);
         } catch (cause) {
             if (form.current?.isConnected) {
-                setError(errorText(cause, 'Не удалось сохранить конфиг. Попробуйте ещё раз.'));
+                setError(errorText(cause, 'Не удалось сохранить конфиг'));
             }
         } finally {
             sendingRef.current = false;

@@ -55,7 +55,9 @@ function Reach({ card }: { card: Extract<KeyCard, { type: 'flag' }> }) {
     return (
         <div>
             <dt key="label">Сейчас включён у</dt>
-            <dd key="value">{enabled ? `${percent}% пользователей` : 'Никого: флаг выключен'}</dd>
+            <dd key="value">
+                {enabled ? `${percent}% пользователей` : 'Ни у кого, флаг выключен'}
+            </dd>
             <dd key="details">
                 {enabled ? `${manual} · ${excluded}` : `настроено ${percent}% ${manual}`}
             </dd>

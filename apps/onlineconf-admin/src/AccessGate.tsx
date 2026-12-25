@@ -53,10 +53,7 @@ export function AccessGate() {
                     <div key="access" className={styles.access}>
                         {access === 'loading' && <p aria-live="polite">Проверяем доступ…</p>}
                         {access === 'guest' && (
-                            <StateBlock
-                                title="Войти в OnlineConf"
-                                description="Войдите в Cellestial, чтобы открыть OnlineConf."
-                            >
+                            <StateBlock title="Войдите в Cellestial, чтобы открыть OnlineConf">
                                 <a className={buttonClassName('primary')} href="/login">
                                     Войти
                                 </a>
@@ -66,7 +63,7 @@ export function AccessGate() {
                             <StateBlock
                                 error
                                 title="Нет доступа к админке"
-                                description="У вашей учётной записи нет прав администратора OnlineConf. Попросите доступ у владельца проекта."
+                                description="У вашего аккаунта нет прав администратора OnlineConf. Попросите доступ у владельца проекта"
                             >
                                 <a className={buttonClassName('secondary')} href="/">
                                     Вернуться в Cellestial
@@ -77,7 +74,7 @@ export function AccessGate() {
                             <StateBlock
                                 error
                                 title="Не удалось проверить доступ"
-                                description="Обновите страницу позже."
+                                description="Обновите страницу позже"
                             />
                         )}
                     </div>
