@@ -2,11 +2,20 @@ import { describe, expect, test } from 'bun:test';
 import { createMock } from './mock';
 import type { Python } from './python';
 
-/** Вместо Pyodide: печатает код ячейки, `wait` не заканчивается, `write` создаёт файл. */
+/** Вместо Pyodide: печатает код ячейки, `wait` не заканчивается, `write` создаёт файл,
+ * `flood` чередует потоки сверх предела вывода. */
 const fakePython = (): Python => ({
     ready: Promise.resolve(),
     run: ({ source }, onOutput) => {
         if (source === 'wait') return new Promise(() => {});
+        if (source === 'flood') {
+            for (let i = 0; i < 100; i++) {
+                const name = i % 2 ? 'stderr' : 'stdout';
+                onOutput({ output_type: 'stream', name, text: 'x'.repeat(100_000) });
+            }
+            onOutput({ output_type: 'error', ename: 'E', evalue: '', traceback: [] });
+            return Promise.resolve({ changed: [], removed: [] });
+        }
         onOutput({ output_type: 'stream', name: 'stdout', text: 'код: ' });
         onOutput({ output_type: 'stream', name: 'stdout', text: source });
         const changed = source === 'write' ? [{ path: 'out.txt', blob: new Blob(['1']) }] : [];
@@ -81,6 +90,20 @@ describe('мок демо', () => {
         expect(cells[2].outputs).toEqual(executions[1].outputs);
         const root = (await send('/api/runtime/files/list', { sessionId, path: '' })).data;
         expect(root.items.map((item: { name: string }) => item.name)).toContain('out.txt');
+        const flood = { notebookId: 1, hash, cellId: ids[1], source: 'flood' };
+        await send('/api/cells/update', flood);
+        await send('/api/runtime/execute-all', {
+            sessionId,
+            request_id: 'f',
+            cells: [{ cell_id: ids[1], source_hash: 'h' }],
+        });
+        await Bun.sleep(10);
+        const flooded = (
+            await send('/api/runtime/updates', { sessionId, after: 0 })
+        ).data.executions.at(-1);
+        expect(flooded).toMatchObject({ state: 'FAILED', output_truncated: true });
+        // 10 фрагментов до предела и ошибка
+        expect(flooded.outputs).toHaveLength(11);
         await send('/api/runtime/stop', { sessionId });
         await Bun.sleep(1600);
         expect((await send('/api/runtime/active')).data).toBeNull();

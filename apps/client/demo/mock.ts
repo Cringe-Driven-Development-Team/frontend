@@ -126,8 +126,10 @@ const PLANS = [
     plan('pro', 'Pro', 799, 80),
 ];
 
-/** Предел текста в выводе ячейки: бесконечный print не должен занять память вкладки. */
-const MAX_STREAM = 1_000_000;
+/** Предел всего вывода ячейки в символах: бесконечный print не должен занять память вкладки. */
+const MAX_OUTPUT = 1_000_000;
+/** Накопленный объём вывода исполнений. */
+const outputSizes = new WeakMap<RuntimeExecution, number>();
 
 const newCell = (kind: 'code' | 'markdown', source: string): NotebookContentCell => {
     const id = crypto.randomUUID();
@@ -142,13 +144,19 @@ const catalog = (id: BillingCatalogPlan['id']) => PLANS.find((item) => item.id =
 
 /** Добавляет вывод; соседние куски одного потока склеиваются. */
 const append = (execution: RuntimeExecution, output: Output) => {
-    const last = execution.outputs.at(-1);
-    if (output.output_type !== 'stream' || last?.name !== output.name) {
-        execution.outputs.push(output);
-    } else if (String(last?.text).length < MAX_STREAM) {
-        last!.text = String(last?.text) + String(output.text);
-    } else {
+    const size = outputSizes.get(execution) ?? 0;
+    // ошибка приходит одна и определяет итог исполнения
+    if (size >= MAX_OUTPUT && output.output_type !== 'error') {
         execution.output_truncated = true;
+        return;
+    }
+    const last = execution.outputs.at(-1);
+    if (last && output.output_type === 'stream' && last.name === output.name) {
+        last.text = String(last.text) + String(output.text);
+        outputSizes.set(execution, size + String(output.text).length);
+    } else {
+        execution.outputs.push(output);
+        outputSizes.set(execution, size + JSON.stringify(output).length);
     }
 };
 
@@ -370,7 +378,8 @@ export function createMock(startPython: () => Python) {
                 python?.stop();
                 python = startPython();
                 const text = 'Выполнение прервано. Python запущен заново, переменные сброшены\n';
-                append(execution, { output_type: 'stream', name: 'stderr', text });
+                // мимо append: пояснение нужно и после достижения предела
+                execution.outputs.push({ output_type: 'stream', name: 'stderr', text });
                 finish(execution, 'INTERRUPTED');
             } else if (all && execution.state === 'QUEUED') finish(execution, 'CANCELLED');
         }
