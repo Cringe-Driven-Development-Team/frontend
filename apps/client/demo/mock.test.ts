@@ -91,6 +91,38 @@ describe('мок демо', () => {
         expect(files[0].size_bytes).toBeGreaterThan(0);
     });
 
+    test('одновременные правки двух вкладок сохраняются обе', async () => {
+        const storage = fakeStorage();
+        const [first, second] = [client(storage), client(storage)];
+        const prepare = async (send: typeof first, notebookId: number, source: string) => {
+            const { hash, cells } = (await send(`/api/notebooks/get?id=${notebookId}`)).data
+                .notebook;
+            return { notebookId, hash, cellId: cells[1].id, source };
+        };
+        const edits = [await prepare(first, 1, 'a = 1'), await prepare(second, 2, 'b = 2')];
+        const answers = await Promise.all([
+            first('/api/cells/update', edits[0]),
+            second('/api/cells/update', edits[1]),
+        ]);
+        expect(answers.map(({ status }) => status)).toEqual([200, 200]);
+        const next = client(storage);
+        const source = async (id: number) =>
+            (await next(`/api/notebooks/get?id=${id}`)).data.notebook.cells[1].source;
+        expect([await source(1), await source(2)]).toEqual(['a = 1', 'b = 2']);
+    });
+
+    test('панель файлов узнаёт об изменениях другой вкладки', async () => {
+        const storage = fakeStorage();
+        const mock = createMock(fakePython, storage);
+        await client(storage)('/api/runtime/files/delete', { path: 'readme.txt' });
+        await Bun.sleep(10);
+        mock.reload('cellestial-demo:v1:files');
+        const events = await (await mock.handle('/api/runtime/files/events?after=0', {})).json();
+        expect(events.events).toMatchObject([{ type: 'resync_required' }]);
+        const root = await (await mock.handle('/api/runtime/files/list?path=', {})).json();
+        expect(root.items).toHaveLength(1);
+    });
+
     test('при нехватке места код сохраняется без вывода', async () => {
         const full = fakeStorage();
         await client(full)('/api/notebooks/rename', { id: 1, name: 'Имя' });

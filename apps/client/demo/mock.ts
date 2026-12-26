@@ -191,7 +191,8 @@ export function createMock(
         cells: structuredClone(notebook.cells),
         created_at: ago(20 * DAY),
         updated_at: ago((index + 1) * 7 * HOUR),
-        hash: crypto.randomUUID(),
+        // одинаков во всех вкладках: иначе первая правка в одной дала бы ложный конфликт в другой
+        hash: `seed-${notebook.id}`,
         readers: notebook.id === 1 ? [{ login: 'anna', role: 'commenter' }] : [],
     }));
 
@@ -218,16 +219,24 @@ export function createMock(
         comment(3, 'demo-4-2', 'demo', 'Проверил, числа сходятся', 9 * HOUR),
     ];
 
+    /** Последняя прочитанная или записанная этой вкладкой строка по ключу. */
+    const seen = new Map<string, string>();
+    /** Запись, которую сделала другая вкладка; `null` — нового нет, в памяти данные не старее. */
     const read = (key: string) => {
         try {
-            return JSON.parse(storage?.getItem(key) ?? 'null');
+            const text = storage?.getItem(key);
+            if (!text || text === seen.get(key)) return null;
+            seen.set(key, text);
+            return JSON.parse(text);
         } catch {
             return null; // повреждённая запись: остаются исходные данные
         }
     };
     const write = (key: string, value: unknown): boolean => {
         try {
-            storage?.setItem(key, JSON.stringify(value));
+            const text = JSON.stringify(value);
+            storage?.setItem(key, text);
+            seen.set(key, text);
             return true;
         } catch {
             return false; // место закончилось или хранилище запрещено
@@ -260,6 +269,16 @@ export function createMock(
         if (saved) ({ nextId, notebooks, comments } = saved);
     };
     loadNotebooks();
+    /**
+     * Меняет блокноты поверх последней записи любой вкладки. Чтение, изменение и запись идут без
+     * `await`, иначе между ними вклинится другая вкладка и одно из изменений пропадёт.
+     */
+    const commit = <T>(action: () => T): T => {
+        loadNotebooks();
+        const result = action();
+        saveNotebooks();
+        return result;
+    };
 
     const find = (id: number): DemoNotebook => {
         const notebook = notebooks.find((item) => item.id === id);
@@ -351,15 +370,16 @@ export function createMock(
     const finish = (execution: RuntimeExecution, state: RuntimeExecution['state']) => {
         execution.state = state;
         execution.projection = 'applied';
-        const cell = notebooks
-            .find((item) => item.id === session?.notebook_id)
-            ?.cells.find((item) => item.id === execution.cell_id);
-        // ячейку могли изменить во время исполнения: к новому коду прежний вывод не относится
-        if (cell?.kind === 'code' && cell.source === sources.get(execution.execution_id)) {
-            const { outputs, execution_count, output_truncated } = execution;
-            Object.assign(cell, { outputs, execution_count, output_truncated });
-            saveNotebooks();
-        }
+        commit(() => {
+            const cell = notebooks
+                .find((item) => item.id === session?.notebook_id)
+                ?.cells.find((item) => item.id === execution.cell_id);
+            // ячейку могли изменить во время исполнения: к новому коду прежний вывод не относится
+            if (cell?.kind === 'code' && cell.source === sources.get(execution.execution_id)) {
+                const { outputs, execution_count, output_truncated } = execution;
+                Object.assign(cell, { outputs, execution_count, output_truncated });
+            }
+        });
         log('execution_finished', { execution_id: execution.execution_id });
     };
     /** Выполняет очередь по одной ячейке. */
@@ -463,11 +483,12 @@ export function createMock(
     ]);
     const loadFiles = () => {
         const saved: SavedFile[] | null = read(FILES_KEY);
-        if (!saved) return;
+        if (!saved) return false;
         files.clear();
         for (const { path, data, ...file } of saved) {
             files.set(path, { ...file, blob: new Blob([Uint8Array.fromBase64(data)]) });
         }
+        return true;
     };
     loadFiles();
     let saving = Promise.resolve();
@@ -671,7 +692,7 @@ export function createMock(
                 return [cell.kind === 'code' ? { ...cell, outputs: outputs ?? [] } : cell];
             });
             return {
-                notebook: meta(create(name, cells)),
+                notebook: commit(() => meta(create(name, cells))),
                 skipped_raw_cells: source.length - cells.length,
             };
         },
@@ -1021,11 +1042,13 @@ export function createMock(
                     input: unknown,
                     signal?: AbortSignal | null,
                 ) => unknown;
-                const body = await handler(input, init.signal);
-                // тело есть только у изменяющих запросов
-                if (init.body && /^\/api\/(notebooks|cells|comments|sharing)\//.test(pathname)) {
-                    saveNotebooks();
-                }
+                // тело есть только у изменяющих запросов; импорт ждёт чтения файла и сохраняет сам
+                const changes =
+                    init.body &&
+                    pathname !== '/api/notebooks/import' &&
+                    /^\/api\/(notebooks|cells|comments|sharing)\//.test(pathname);
+                const run = () => handler(input, init.signal);
+                const body = await (changes ? commit(run) : run());
                 if (body === undefined) return new Response(null, { status: 204 });
                 if (typeof body === 'object' && body && 'blob' in body && 'disposition' in body) {
                     return new Response(body.blob as Blob, {
@@ -1048,7 +1071,7 @@ export function createMock(
          */
         reload(key: string | null) {
             if (key === NOTEBOOKS_KEY) loadNotebooks();
-            if (key === FILES_KEY) loadFiles();
+            if (key === FILES_KEY && loadFiles()) emit({ type: 'resync_required' });
         },
         /**
          * Файл начатого скачивания; передача становится завершённой.
