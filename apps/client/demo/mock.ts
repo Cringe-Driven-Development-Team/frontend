@@ -169,6 +169,24 @@ const append = (execution: RuntimeExecution, output: Output) => {
     }
 };
 
+/** Картинка, похожая на QR-код: три угловых метки и случайные точки, приложение её не прочитает. */
+const FAKE_QR = (() => {
+    const SIZE = 25;
+    const isDark = (x: number, y: number) => {
+        // расстояние до центра ближайшей метки 7×7; у четвёртого угла метки нет
+        const [cx, cy] = [x < SIZE / 2 ? 3 : SIZE - 4, y < SIZE / 2 ? 3 : SIZE - 4];
+        const ring = Math.max(Math.abs(x - cx), Math.abs(y - cy));
+        if (ring <= 4 && !(cx > 3 && cy > 3)) return ring !== 2 && ring !== 4;
+        return Math.random() < 0.5;
+    };
+    let path = '';
+    for (let y = 0; y < SIZE; y++) {
+        for (let x = 0; x < SIZE; x++) if (isDark(x, y)) path += `M${x} ${y}h1v1h-1z`;
+    }
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 29 29" shape-rendering="crispEdges"><path fill="#fff" d="M-2-2h29v29h-29z"/><path d="${path}"/></svg>`;
+    return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+})();
+
 /** Расход по дням периода, часы; последний — сегодня. */
 const DAILY_HOURS = [0.5, 0, 1.2, 0.8, 0, 0, 2.1, 1.4, 0.3, 0, 1.1, 0.6];
 
@@ -621,7 +639,7 @@ export function createMock(
             (user = { ...user, avatar_url: URL.createObjectURL(avatar) }),
         '/api/two-factor/setup': () => ({
             secret: 'DEMO',
-            qr_code: `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#fff"/><text x="50" y="47" text-anchor="middle" font-size="11">Демо:</text><text x="50" y="62" text-anchor="middle" font-size="11">любой код</text></svg>')}`,
+            qr_code: FAKE_QR,
         }),
         '/api/two-factor/confirm': () => {
             user = { ...user, has_2fa: true };

@@ -31,6 +31,7 @@
 - Прерывание ячейки запускает Python заново, переменные сбрасываются. Нет `input()`, других `!команд` и
   `%магии`; из IPython есть только `display`, `HTML` и `SVG`.
 - Покупка тарифа только меняет тариф на экране.
+- QR-код двухфакторной защиты ненастоящий, приложение его не прочитает. Подходит любой код из 6 цифр.
 - Нет экспорта в PDF, админки OnlineConf и PWA.
 
 ## Локальный запуск
@@ -45,13 +46,14 @@ bun test apps/client/demo
 
 ## Публикация
 
-Оба сайта собираются из `main` этого репозитория. Подкаталог задаёт `DEMO_BASEPATH`: по умолчанию
-`/frontend`, пустая строка — корень сайта.
+Мок и сборка демо живут в ветке `demo-pages`, в `main` их нет. Оба сайта собираются из `demo-pages`; PR с правками
+демо открывают в неё. Чтобы перенести в демо изменения клиента, `main` вливают в `demo-pages`. Подкаталог
+задаёт `DEMO_BASEPATH`: по умолчанию `/frontend`, пустая строка — корень сайта.
 
-| Адрес                                                | Workflow                                                                                    | Когда                   |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------- | ----------------------- |
-| `cringe-driven-development-team.github.io/frontend/` | [Demo](../.github/workflows/pages.yml)                                                      | push в `main` и вручную |
-| `cellestial-app.github.io`                           | [Demo в cellestial-app](https://github.com/cellestial-app/cellestial-app.github.io/actions) | раз в неделю и вручную  |
+| Адрес                                                | Workflow                                                                                    | Когда                  |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------- | ---------------------- |
+| `cringe-driven-development-team.github.io/frontend/` | [Demo](../.github/workflows/pages.yml)                                                      | push в `demo-pages`    |
+| `cellestial-app.github.io`                           | [Demo в cellestial-app](https://github.com/cellestial-app/cellestial-app.github.io/actions) | раз в неделю и вручную |
 
-Вручную: `Actions` → `Demo` → `Run workflow`. В обоих репозиториях `Settings` → `Pages` источник —
-GitHub Actions.
+Вручную: `Actions` → `Demo` → `Run workflow` в `cellestial-app.github.io`. В обоих репозиториях
+`Settings` → `Pages` источник — GitHub Actions.

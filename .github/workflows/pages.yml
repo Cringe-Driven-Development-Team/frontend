@@ -3,8 +3,7 @@ name: Demo
 # Демо без серверов: клиент с моком вместо BFF на GitHub Pages (docs/demo.md)
 on:
   push:
-    branches: [main]
-  workflow_dispatch:
+    branches: [demo-pages]
 
 permissions:
   contents: read
@@ -16,7 +15,7 @@ concurrency:
 jobs:
   deploy:
     name: Deploy demo
-    if: github.repository == 'Cringe-Driven-Development-Team/frontend' && github.ref == 'refs/heads/main'
+    if: github.repository == 'Cringe-Driven-Development-Team/frontend' && github.ref == 'refs/heads/demo-pages'
     runs-on: ubuntu-latest
     permissions:
       contents: read
