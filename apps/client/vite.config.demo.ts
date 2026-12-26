@@ -3,8 +3,8 @@ import { defineConfig, mergeConfig } from 'vite';
 import { DEMO_USER } from './demo/mock.ts';
 import { sharedConfig } from './vite/shared.ts';
 
-/** Подкаталог GitHub Pages: имя репозитория. */
-const BASEPATH = '/frontend';
+/** Подкаталог сайта на GitHub Pages: имя репозитория или пустая строка для корня. */
+const BASEPATH = process.env.DEMO_BASEPATH ?? '/frontend';
 const OUT_DIR = 'dist-demo';
 
 /** Демо-сборка для GitHub Pages: тот же клиент, вместо BFF — мок в браузере (docs/demo.md). */

@@ -1,6 +1,10 @@
 # Демо на GitHub Pages
 
-https://cringe-driven-development-team.github.io/frontend/ — клиент Cellestial с моковыми данными.
+Клиент Cellestial с моковыми данными открыт по двум адресам:
+
+- https://cellestial-app.github.io/
+- https://cringe-driven-development-team.github.io/frontend/
+
 Работает без BFF, Go и `cellestial.ru`, поэтому остаётся доступным после отключения серверов.
 
 Код страниц тот же, что в обычной сборке. `apps/client/vite.config.demo.ts` заменяет
@@ -29,6 +33,13 @@ bun test apps/client/demo
 
 ## Публикация
 
-Workflow [Demo](../.github/workflows/pages.yml) собирает и публикует демо после push в `main` и вручную:
-`Actions` → `Demo` → `Run workflow`. В настройках репозитория `Settings` → `Pages` источник —
+Оба сайта собираются из `main` этого репозитория. Подкаталог задаёт `DEMO_BASEPATH`: по умолчанию
+`/frontend`, пустая строка — корень сайта.
+
+| Адрес                                                | Workflow                                                                                    | Когда                   |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------- | ----------------------- |
+| `cringe-driven-development-team.github.io/frontend/` | [Demo](../.github/workflows/pages.yml)                                                      | push в `main` и вручную |
+| `cellestial-app.github.io`                           | [Demo в cellestial-app](https://github.com/cellestial-app/cellestial-app.github.io/actions) | раз в неделю и вручную  |
+
+Вручную: `Actions` → `Demo` → `Run workflow`. В обоих репозиториях `Settings` → `Pages` источник —
 GitHub Actions.

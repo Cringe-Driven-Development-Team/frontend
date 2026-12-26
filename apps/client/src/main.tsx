@@ -41,7 +41,11 @@ onSessionLost(() => {
 });
 
 // в bun run dev и демо SW не регистрируется, локально SW проверяют через bun run preview
-if (!import.meta.env.DEV && !import.meta.env.VITE_BASEPATH && 'serviceWorker' in navigator) {
+if (
+    !import.meta.env.DEV &&
+    import.meta.env.VITE_BASEPATH === undefined &&
+    'serviceWorker' in navigator
+) {
     // неожидаемый промис
     void navigator.serviceWorker
         .register('/sw.js', { scope: '/' })
