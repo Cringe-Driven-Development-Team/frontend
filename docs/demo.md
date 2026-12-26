@@ -1,0 +1,45 @@
+# Демо на GitHub Pages
+
+Клиент Cellestial с моковыми данными открыт по двум адресам:
+
+- https://cellestial-app.github.io/
+- https://cringe-driven-development-team.github.io/frontend/
+
+Работает без BFF, Go и `cellestial.ru`, поэтому остаётся доступным после отключения серверов.
+
+Код страниц тот же, что в обычной сборке. `apps/client/vite.config.demo.ts` заменяет
+`src/api/transport.ts` на `demo/transport.ts`: вместо сети отвечает `demo/mock.ts`. Обработчики мока
+типизированы картой `BffPaths`, поэтому новый или изменённый маршрут BFF без правки мока не проходит
+`bun run check`. В обычную сборку мок не попадает.
+
+## Что нужно знать
+
+- Страница открывается от имени пользователя `demo`. После выхода подходят любые логин и пароль.
+- Изменения живут в памяти вкладки: обновление страницы возвращает исходные данные.
+- Код не выполняется. Ячейка с исходным кодом повторяет сохранённый вывод из `demo/notebooks.json`,
+  изменённая или новая показывает пояснение.
+- Покупка тарифа только меняет тариф на экране.
+- Нет экспорта в PDF, админки OnlineConf и PWA.
+
+## Локальный запуск
+
+```bash
+bun run build:demo
+git clone --depth 1 https://github.com/Cringe-Driven-Development-Team/static.git /tmp/cellestial-static
+cp -R /tmp/cellestial-static/static apps/client/dist-demo/static   # шрифт и картинки
+bun run --cwd apps/client preview:demo                             # http://localhost:4173/frontend/
+bun test apps/client/demo
+```
+
+## Публикация
+
+Оба сайта собираются из `main` этого репозитория. Подкаталог задаёт `DEMO_BASEPATH`: по умолчанию
+`/frontend`, пустая строка — корень сайта.
+
+| Адрес                                                | Workflow                                                                                    | Когда                   |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------- | ----------------------- |
+| `cringe-driven-development-team.github.io/frontend/` | [Demo](../.github/workflows/pages.yml)                                                      | push в `main` и вручную |
+| `cellestial-app.github.io`                           | [Demo в cellestial-app](https://github.com/cellestial-app/cellestial-app.github.io/actions) | раз в неделю и вручную  |
+
+Вручную: `Actions` → `Demo` → `Run workflow`. В обоих репозиториях `Settings` → `Pages` источник —
+GitHub Actions.
