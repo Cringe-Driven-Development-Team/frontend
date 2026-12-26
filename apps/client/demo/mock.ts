@@ -21,6 +21,7 @@ import type {
     WorkspaceQuota,
     WorkspaceTransfer,
 } from '@cdd/schemas/types';
+import type { Output, Python } from './python';
 import notebooksJson from './notebooks.json' with { type: 'json' };
 
 /** Админка OnlineConf в демо не входит. */
@@ -84,10 +85,6 @@ const notFound = () => new DemoError(404, 'NOT_FOUND', 'not_found');
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const parent = (path: string) => path.split('/').slice(0, -1).join('/');
 
-/** Пояснение вместо вывода ячейки, для кода которой нет заготовленного результата. */
-export const NOT_EXECUTED =
-    'Это демо-версия: код не выполняется. Готовый вывод есть у ячеек, код которых не меняли\n';
-
 /** Пользователь, от имени которого открывается демо. */
 export const DEMO_USER: NonNullable<BootstrapData['user']> = {
     id: 1,
@@ -129,12 +126,8 @@ const PLANS = [
     plan('pro', 'Pro', 799, 80),
 ];
 
-/** Вывод исходных кодовых ячеек по их коду. */
-const OUTPUTS = new Map(
-    SEED.flatMap((notebook) => notebook.cells).flatMap((cell) =>
-        cell.kind === 'code' ? [[cell.source, cell.outputs] as const] : [],
-    ),
-);
+/** Предел текста в выводе ячейки: бесконечный print не должен занять память вкладки. */
+const MAX_STREAM = 1_000_000;
 
 const newCell = (kind: 'code' | 'markdown', source: string): NotebookContentCell => {
     const id = crypto.randomUUID();
@@ -147,14 +140,27 @@ const dto = ({ chunks: _chunks, ...transfer }: WorkspaceTransfer & { chunks: Blo
 
 const catalog = (id: BillingCatalogPlan['id']) => PLANS.find((item) => item.id === id)!;
 
+/** Добавляет вывод; соседние куски одного потока склеиваются. */
+const append = (execution: RuntimeExecution, output: Output) => {
+    const last = execution.outputs.at(-1);
+    if (output.output_type !== 'stream' || last?.name !== output.name) {
+        execution.outputs.push(output);
+    } else if (String(last?.text).length < MAX_STREAM) {
+        last!.text = String(last?.text) + String(output.text);
+    } else {
+        execution.output_truncated = true;
+    }
+};
+
 /** Расход по дням периода, часы; последний — сегодня. */
 const DAILY_HOURS = [0.5, 0, 1.2, 0.8, 0, 0, 2.1, 1.4, 0.3, 0, 1.1, 0.6];
 
 /**
  * Новое состояние демо.
+ * @param startPython запуск интерпретатора для нового окружения
  * @returns обработчик запросов клиента и файл начатого скачивания по ID передачи
  */
-export function createMock() {
+export function createMock(startPython: () => Python) {
     let user = { ...DEMO_USER };
     let nextId = 100;
     let notebooks: DemoNotebook[] = SEED.map((notebook, index) => ({
@@ -256,8 +262,12 @@ export function createMock() {
     let journal: RuntimeEvent[] = [];
     let executions: RuntimeExecution[] = [];
     let executionCount = 0;
+    let python: Python | undefined;
+    /** Код ячеек на момент запуска по execution_id. */
+    const sources = new Map<string, string>();
 
-    const active = () => (session && session.state !== 'STOPPED' ? session : null);
+    const active = () =>
+        session && session.state !== 'STOPPED' && session.state !== 'FAILED' ? session : null;
     const runtime = (id: string): RuntimeSession => {
         if (session?.id !== id) throw notFound();
         return session;
@@ -275,30 +285,46 @@ export function createMock() {
     const finish = (execution: RuntimeExecution, state: RuntimeExecution['state']) => {
         execution.state = state;
         execution.projection = 'applied';
+        const cell = notebooks
+            .find((item) => item.id === session?.notebook_id)
+            ?.cells.find((item) => item.id === execution.cell_id);
+        // ячейку могли изменить во время исполнения: к новому коду прежний вывод не относится
+        if (cell?.kind === 'code' && cell.source === sources.get(execution.execution_id)) {
+            const { outputs, execution_count, output_truncated } = execution;
+            Object.assign(cell, { outputs, execution_count, output_truncated });
+        }
         log('execution_finished', { execution_id: execution.execution_id });
     };
     /** Выполняет очередь по одной ячейке. */
     const pump = async (): Promise<void> => {
         if (executions.some((item) => item.state === 'RUNNING')) return;
         const execution = executions.find((item) => item.state === 'QUEUED');
-        if (!execution) return;
+        if (!execution || !python) return;
         execution.state = 'RUNNING';
+        execution.execution_count = ++executionCount;
         log('execution_started', { execution_id: execution.execution_id });
-        await delay(1200);
-        // пока ждали, запуск могли прервать: тогда очередь продолжит тот, кто прервал
-        if (execution.state !== 'RUNNING') return;
-        const cell = notebooks
-            .find((item) => item.id === session?.notebook_id)
-            ?.cells.find((item) => item.id === execution.cell_id);
-        if (cell?.kind === 'code') {
-            const outputs =
-                OUTPUTS.get(cell.source) ??
-                (cell.source.trim()
-                    ? [{ output_type: 'stream', name: 'stdout', text: NOT_EXECUTED }]
-                    : []);
-            const result = { outputs, execution_count: ++executionCount, output_truncated: false };
-            Object.assign(execution, result);
-            Object.assign(cell, result);
+        const source = sources.get(execution.execution_id) ?? '';
+        const cell = {
+            source,
+            count: executionCount,
+            files: [...files].map(([path, { version, blob }]) => ({ path, version, blob })),
+        };
+        try {
+            const { changed, removed } = await python.run(cell, (output) => {
+                if (execution.state === 'RUNNING') append(execution, output);
+            });
+            for (const { path, blob } of changed) {
+                const type = files.has(path) ? 'updated' : 'created';
+                files.set(path, newFile(blob));
+                emit({ type, path, directory: parent(path) });
+            }
+            for (const path of removed) {
+                files.delete(path);
+                emit({ type: 'removed', path, directory: parent(path) });
+            }
+        } catch (error) {
+            const evalue = error instanceof Error ? error.message : String(error);
+            append(execution, { output_type: 'error', ename: 'Python', evalue, traceback: [] });
         }
         const failed = execution.outputs.some((output) => output.output_type === 'error');
         finish(execution, failed ? 'FAILED' : 'SUCCEEDED');
@@ -325,16 +351,28 @@ export function createMock() {
             output_truncated: false,
             projection: 'pending',
         };
+        const target = find(runtime(sessionId).notebook_id).cells.find(
+            ({ id }) => id === cell.cell_id,
+        );
+        sources.set(execution_id, target?.source ?? '');
         executions.push(execution);
         log('execution_queued', { execution_id });
         void pump();
         return execution;
     };
-    /** Прерывает выполняемую ячейку, а с `all` — и всю очередь. */
+    /**
+     * Прерывает выполняемую ячейку, а с `all` — и всю очередь. Мягко остановить Python без
+     * заголовков COOP/COEP нельзя, а Pages их не отдаёт: интерпретатор запускается заново.
+     */
     const interrupt = (all: boolean) => {
         for (const execution of executions) {
-            if (execution.state === 'RUNNING') finish(execution, 'INTERRUPTED');
-            else if (all && execution.state === 'QUEUED') finish(execution, 'CANCELLED');
+            if (execution.state === 'RUNNING') {
+                python?.stop();
+                python = startPython();
+                const text = 'Выполнение прервано. Python запущен заново, переменные сброшены\n';
+                append(execution, { output_type: 'stream', name: 'stderr', text });
+                finish(execution, 'INTERRUPTED');
+            } else if (all && execution.state === 'QUEUED') finish(execution, 'CANCELLED');
         }
         void pump();
     };
@@ -657,11 +695,19 @@ export function createMock() {
             executions = [];
             executionCount = 0;
             fileEvents = [];
-            void delay(2500).then(() => {
+            sources.clear();
+            const interpreter = startPython();
+            python = interpreter;
+            const settle = (change: Partial<RuntimeSession>) => {
                 if (started.state !== 'PROVISIONING') return;
-                Object.assign(started, { state: 'READY', stage: 'ready' });
+                Object.assign(started, change);
                 log('session_state');
-            });
+            };
+            // задержка — имитация запуска окружения, Python тем временем загружается
+            void Promise.all([interpreter.ready, delay(2500)]).then(
+                () => settle({ state: 'READY', stage: 'ready' }),
+                () => settle({ state: 'FAILED', stage: 'failed', reason: 'environment_failed' }),
+            );
             return started;
         },
         '/api/runtime/execute': ({ sessionId, execution_id, ...cell }) =>
@@ -677,6 +723,8 @@ export function createMock() {
             const stopping = runtime(sessionId);
             if (stopping.state === 'STOPPED') return { accepted: true };
             interrupt(true);
+            python?.stop();
+            python = undefined;
             Object.assign(stopping, { state: 'STOPPING', stage: 'stopping' });
             emit({ type: 'workspace_closed' });
             void delay(1500).then(() => {

@@ -1,8 +1,22 @@
 import { describe, expect, test } from 'bun:test';
-import { createMock, NOT_EXECUTED } from './mock';
+import { createMock } from './mock';
+import type { Python } from './python';
+
+/** Вместо Pyodide: печатает код ячейки, `wait` не заканчивается, `write` создаёт файл. */
+const fakePython = (): Python => ({
+    ready: Promise.resolve(),
+    run: ({ source }, onOutput) => {
+        if (source === 'wait') return new Promise(() => {});
+        onOutput({ output_type: 'stream', name: 'stdout', text: 'код: ' });
+        onOutput({ output_type: 'stream', name: 'stdout', text: source });
+        const changed = source === 'write' ? [{ path: 'out.txt', blob: new Blob(['1']) }] : [];
+        return Promise.resolve({ changed, removed: [] });
+    },
+    stop: () => undefined,
+});
 
 const client = () => {
-    const mock = createMock();
+    const mock = createMock(fakePython);
     return async (path: string, body?: object) => {
         const res = await mock.handle(path, body ? { body: JSON.stringify(body) } : {});
         return { status: res.status, data: res.status === 204 ? undefined : await res.json() };
@@ -32,34 +46,42 @@ describe('мок демо', () => {
         expect((await client()('/api/notebooks/get?id=2')).status).toBe(200);
     });
 
-    test('запуск: готовый вывод у исходной ячейки, пояснение у изменённой', async () => {
+    test('запуск: вывод и файлы ячеек, прерывание не останавливает очередь', async () => {
         const send = client();
-        const { notebook } = (await send('/api/notebooks/get?id=3')).data;
-        const [, original, , changed] = notebook.cells;
-        await send('/api/cells/update', {
-            notebookId: 3,
-            hash: notebook.hash,
-            cellId: changed.id,
-            source: 'print(1)',
-        });
-        const session = (await send('/api/runtime/start', { notebookId: 3, requestId: 'r' })).data;
-        expect((await send('/api/runtime/start', { notebookId: 1, requestId: 'q' })).status).toBe(
+        let { hash, cells } = (await send('/api/notebooks/get?id=1')).data.notebook;
+        const codes = ['wait', 'write'];
+        const ids = [cells[1].id, cells[2].id];
+        for (const [i, source] of codes.entries()) {
+            const edit = { notebookId: 1, hash, cellId: ids[i], source };
+            ({ hash } = (await send('/api/cells/update', edit)).data);
+        }
+        const session = (await send('/api/runtime/start', { notebookId: 1, requestId: 'r' })).data;
+        const sessionId = session.id;
+        expect((await send('/api/runtime/start', { notebookId: 2, requestId: 'q' })).status).toBe(
             409,
         );
+        expect(session.state).toBe('PROVISIONING');
         await Bun.sleep(2600);
         await send('/api/runtime/execute-all', {
-            sessionId: session.id,
+            sessionId,
             request_id: 'b',
-            cells: [original, changed].map(({ id }) => ({ cell_id: id, source_hash: 'h' })),
+            cells: ids.map((cell_id) => ({ cell_id, source_hash: 'h' })),
         });
-        await Bun.sleep(2600);
-        const { executions, runtime_queue: queue } = (
-            await send('/api/runtime/updates', { sessionId: session.id, after: 0 })
-        ).data;
-        expect(queue.items).toEqual([]);
-        expect(executions[0].outputs).toEqual(original.outputs);
-        expect(executions[1].outputs[0].text).toBe(NOT_EXECUTED);
-        await send('/api/runtime/stop', { sessionId: session.id });
+        await send('/api/runtime/interrupt', { sessionId });
+        await Bun.sleep(10);
+        const { executions } = (await send('/api/runtime/updates', { sessionId, after: 0 })).data;
+        expect(executions.map((item: { state: string }) => item.state)).toEqual([
+            'INTERRUPTED',
+            'SUCCEEDED',
+        ]);
+        expect(executions[1].outputs).toEqual([
+            { output_type: 'stream', name: 'stdout', text: 'код: write' },
+        ]);
+        ({ cells } = (await send('/api/notebooks/get?id=1')).data.notebook);
+        expect(cells[2].outputs).toEqual(executions[1].outputs);
+        const root = (await send('/api/runtime/files/list', { sessionId, path: '' })).data;
+        expect(root.items.map((item: { name: string }) => item.name)).toContain('out.txt');
+        await send('/api/runtime/stop', { sessionId });
         await Bun.sleep(1600);
         expect((await send('/api/runtime/active')).data).toBeNull();
     }, 10_000);
