@@ -77,7 +77,8 @@ backend `bun run contract:fetch` (или `bun run contract:fetch <ветка>`) 
 состояние проверяй на реальном Go. Собственный dev-сервер или мок, имитирующий Go, для обхода
 неготового бэкенда не создавай; исключения —
 [мок Workspace](docs/local-development.md#мок-workspace) для интерфейса шеринга и
-[мок BFF в демо](docs/demo.md) на GitHub Pages: при изменении маршрутов BFF правь и его.
+[мок BFF в демо](docs/demo.md) на GitHub Pages: при изменении маршрутов BFF правь и его. Python там
+исполняет Pyodide с CDN — только в демо, в обычную сборку клиента он не входит.
 
 ## Источники
 

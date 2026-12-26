@@ -1,7 +1,8 @@
 import type { Transport } from '@cdd-team/http-client';
 import { createMock } from './mock';
+import { startPython } from './python';
 
-const mock = createMock();
+const mock = createMock(startPython);
 /** Задержка ответа: без неё не видны состояния загрузки. */
 const LATENCY_MS = 150;
 
