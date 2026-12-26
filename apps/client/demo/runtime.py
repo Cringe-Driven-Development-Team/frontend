@@ -4,6 +4,7 @@ import base64
 import io
 import json
 import linecache
+import shlex
 import sys
 import traceback
 import types
@@ -68,6 +69,25 @@ for item in (display, HTML, SVG):
 sys.modules["IPython"] = ipython
 sys.modules["IPython.display"] = ipython.display
 namespace["display"] = display
+
+
+async def pip_install(arguments):
+    """!pip install и %pip install: ставит пакеты через micropip."""
+    packages = []
+    for argument in shlex.split(arguments, comments=True):
+        if not argument.startswith("-"):
+            packages.append(argument)
+        elif argument not in ("-q", "--quiet", "-U", "--upgrade", "--user", "--no-cache-dir"):
+            raise ValueError(f"pip в демо не поддерживает параметр {argument}")
+    if not packages:
+        raise ValueError("Укажите пакет: !pip install <имя>")
+    import micropip  # загружает python.worker.ts, когда в ячейке есть pip install
+
+    await micropip.install(packages)
+    print("Successfully installed", *packages)
+
+
+namespace["pip_install"] = pip_install
 
 
 # plt.show() ничего не делает: графики показывает show_figures после ячейки

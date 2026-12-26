@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { createMock } from './mock';
-import type { Python } from './python';
+import { replacePip, type Python } from './python';
 
 /** Вместо Pyodide: печатает код ячейки, `wait` не заканчивается, `write` создаёт файл,
  * `flood` чередует потоки сверх предела вывода. */
@@ -43,6 +43,17 @@ const client = (...storage: [ReturnType<typeof fakeStorage>?, (() => void)?]) =>
         return { status: res.status, data: res.status === 204 ? undefined : await res.json() };
     };
 };
+
+test('!pip и %pip заменяются вызовом, остальной код не меняется', () => {
+    expect(replacePip('!pip install cowsay "rich>=13"\nimport cowsay')).toBe(
+        'await pip_install("cowsay \\"rich>=13\\"")\nimport cowsay',
+    );
+    expect(replacePip('if True:\n    %pip install -q rich')).toBe(
+        'if True:\n    await pip_install("-q rich")',
+    );
+    const code = "print('!pip install x')\n!ls\na = 5 %pip";
+    expect(replacePip(code)).toBe(code);
+});
 
 describe('мок демо', () => {
     test('правка с прежним hash — конфликт', async () => {

@@ -82,7 +82,9 @@ async function run(pyodide: Pyodide, { source, count, files }: ToWorker) {
     }
     const before = scan(pyodide);
     // display, HTML и SVG из IPython заменены в runtime.py: сам пакет не нужен
-    await pyodide.loadPackagesFromImports(source.replaceAll('IPython', '_'), {
+    const imports = source.replaceAll('IPython', '_');
+    const pip = source.includes('await pip_install(') ? '\nimport micropip' : '';
+    await pyodide.loadPackagesFromImports(imports + pip, {
         messageCallback: () => undefined,
     });
     await pyodide.globals.get('run_cell')(source, count);
