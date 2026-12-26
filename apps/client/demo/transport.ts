@@ -1,8 +1,17 @@
 import type { Transport } from '@cdd-team/http-client';
+import { showToast } from '@stores/toast';
 import { createMock } from './mock';
 import { startPython } from './python';
 
-const mock = createMock(startPython);
+// обращение к запрещённому в браузере localStorage бросает ошибку: её ждёт мок, а не загрузка страницы
+const storage = {
+    getItem: (key: string) => localStorage.getItem(key),
+    setItem: (key: string, value: string) => localStorage.setItem(key, value),
+};
+const mock = createMock(startPython, storage, () =>
+    showToast('В браузере закончилось место: часть данных пропадёт после обновления', 'info'),
+);
+window.addEventListener('storage', ({ key }) => mock.reload(key));
 /** Задержка ответа: без неё не видны состояния загрузки. */
 const LATENCY_MS = 150;
 
