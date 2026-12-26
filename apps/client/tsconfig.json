@@ -41,5 +41,12 @@
         "noUnusedLocals": false,
         "noUnusedParameters": false
     },
-    "include": ["src", "vite", "vite.config.dev.ts", "vite.config.prod.ts"]
+    "include": [
+        "src",
+        "demo",
+        "vite",
+        "vite.config.demo.ts",
+        "vite.config.dev.ts",
+        "vite.config.prod.ts"
+    ]
 }

@@ -75,8 +75,9 @@ Rollback меняет Status на `Rollback from production` без reopen; сл
 Git SHA и может отставать. Правки контракта — только PR в backend, затем после успешного CI main
 backend `bun run contract:fetch` (или `bun run contract:fetch <ветка>`) и ручная правка `packages/schemas/src/types.ts` по диффу спеки. Ответы и
 состояние проверяй на реальном Go. Собственный dev-сервер или мок, имитирующий Go, для обхода
-неготового бэкенда не создавай; единственное исключение —
-[мок Workspace](docs/local-development.md#мок-workspace) для интерфейса шеринга.
+неготового бэкенда не создавай; исключения —
+[мок Workspace](docs/local-development.md#мок-workspace) для интерфейса шеринга и
+[мок BFF в демо](docs/demo.md) на GitHub Pages: при изменении маршрутов BFF правь и его.
 
 ## Источники
 

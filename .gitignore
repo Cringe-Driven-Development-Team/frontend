@@ -1,6 +1,7 @@
 .idea
 node_modules/
 dist/
+dist-demo/
 .turbo/
 .env
 .env.local

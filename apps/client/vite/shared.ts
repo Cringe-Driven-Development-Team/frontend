@@ -6,10 +6,10 @@ import { releaseMetaPlugin, staticUrlPlugin } from './plugins.ts';
 const envDir = '../..';
 
 /**
- * Адрес без слеша в конце; без протокола считается https.
+ * Адрес без слеша в конце; без протокола считается https, путь от корня сайта остаётся путём.
  */
 export const toUrl = (url: string) =>
-    (/^https?:\/\//.test(url) ? url : `https://${url}`).replace(/\/+$/, '');
+    (/^(https?:\/)?\//.test(url) ? url : `https://${url}`).replace(/\/+$/, '');
 
 /**
  * Переменные сборки из корневого `.env` и окружения.
