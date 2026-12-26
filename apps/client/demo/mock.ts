@@ -1,4 +1,4 @@
-// Мок BFF для демо-сборки (docs/demo.md): состояние в памяти вкладки, обновление страницы его сбрасывает.
+// Мок BFF для демо-сборки (docs/demo.md). Блокноты и файлы переживают обновление страницы, остальное — нет.
 
 import type { ApiErrorBody, BffPaths, BootstrapData, ErrorCode } from '@cdd/bff';
 import type {
@@ -58,6 +58,15 @@ interface DemoNotebook {
     cells: NotebookContentCell[];
     readers: NotebookReader[];
 }
+
+type DemoFile = { blob: Blob; modified_at: string; version: string };
+type SavedFile = Omit<DemoFile, 'blob'> & { path: string; data: string };
+
+/** Ключи хранилища браузера; версию менять при несовместимой правке формата. */
+const NOTEBOOKS_KEY = 'cellestial-demo:v1:notebooks';
+const FILES_KEY = 'cellestial-demo:v1:files';
+/** Предел сохраняемых файлов, байты: localStorage вмещает около 5 млн символов, место нужно и блокнотам. */
+const MAX_SAVED_FILES = 1_500_000;
 
 /** Исходные блокноты: код ячеек выполнен в Python, выводы настоящие. */
 const SEED = notebooksJson as (Pick<DemoNotebook, 'id' | 'name' | 'owner' | 'link_token'> & {
@@ -166,9 +175,15 @@ const DAILY_HOURS = [0.5, 0, 1.2, 0.8, 0, 0, 2.1, 1.4, 0.3, 0, 1.1, 0.6];
 /**
  * Новое состояние демо.
  * @param startPython запуск интерпретатора для нового окружения
+ * @param storage хранилище блокнотов и файлов; без него состояние живёт в памяти
+ * @param onLost вызывается, когда часть данных не поместилась в хранилище
  * @returns обработчик запросов клиента и файл начатого скачивания по ID передачи
  */
-export function createMock(startPython: () => Python) {
+export function createMock(
+    startPython: () => Python,
+    storage?: Pick<Storage, 'getItem' | 'setItem'>,
+    onLost?: () => void,
+) {
     let user = { ...DEMO_USER };
     let nextId = 100;
     let notebooks: DemoNotebook[] = SEED.map((notebook, index) => ({
@@ -176,7 +191,8 @@ export function createMock(startPython: () => Python) {
         cells: structuredClone(notebook.cells),
         created_at: ago(20 * DAY),
         updated_at: ago((index + 1) * 7 * HOUR),
-        hash: crypto.randomUUID(),
+        // одинаков во всех вкладках: иначе первая правка в одной дала бы ложный конфликт в другой
+        hash: `seed-${notebook.id}`,
         readers: notebook.id === 1 ? [{ login: 'anna', role: 'commenter' }] : [],
     }));
 
@@ -202,6 +218,67 @@ export function createMock(startPython: () => Python) {
         comment(2, 'demo-1-3', 'demo', 'Тогда ошибка начнёт расти, 0.01 здесь надёжнее', 4 * HOUR),
         comment(3, 'demo-4-2', 'demo', 'Проверил, числа сходятся', 9 * HOUR),
     ];
+
+    /** Последняя прочитанная или записанная этой вкладкой строка по ключу. */
+    const seen = new Map<string, string>();
+    /** Запись, которую сделала другая вкладка; `null` — нового нет, в памяти данные не старее. */
+    const read = (key: string) => {
+        try {
+            const text = storage?.getItem(key);
+            if (!text || text === seen.get(key)) return null;
+            seen.set(key, text);
+            return JSON.parse(text);
+        } catch {
+            return null; // повреждённая запись: остаются исходные данные
+        }
+    };
+    const write = (key: string, value: unknown): boolean => {
+        try {
+            const text = JSON.stringify(value);
+            storage?.setItem(key, text);
+            seen.set(key, text);
+            return true;
+        } catch {
+            return false; // место закончилось или хранилище запрещено
+        }
+    };
+    /** Ключи, о потере данных которых уже сказано: не повторять на каждое сохранение. */
+    const lost = new Set<string>();
+    const report = (key: string, saved: boolean) => {
+        if (saved) lost.delete(key);
+        else if (!lost.has(key)) {
+            lost.add(key);
+            onLost?.();
+        }
+    };
+    const saveNotebooks = () => {
+        const saved = write(NOTEBOOKS_KEY, { nextId, notebooks, comments });
+        report(NOTEBOOKS_KEY, saved);
+        if (saved) return;
+        // код важнее вывода: вывод можно получить заново
+        const light = notebooks.map((notebook) => ({
+            ...notebook,
+            cells: notebook.cells.map((cell) =>
+                cell.kind === 'code' ? { ...cell, outputs: [], execution_count: null } : cell,
+            ),
+        }));
+        write(NOTEBOOKS_KEY, { nextId, notebooks: light, comments });
+    };
+    const loadNotebooks = () => {
+        const saved = read(NOTEBOOKS_KEY);
+        if (saved) ({ nextId, notebooks, comments } = saved);
+    };
+    loadNotebooks();
+    /**
+     * Меняет блокноты поверх последней записи любой вкладки. Чтение, изменение и запись идут без
+     * `await`, иначе между ними вклинится другая вкладка и одно из изменений пропадёт.
+     */
+    const commit = <T>(action: () => T): T => {
+        loadNotebooks();
+        const result = action();
+        saveNotebooks();
+        return result;
+    };
 
     const find = (id: number): DemoNotebook => {
         const notebook = notebooks.find((item) => item.id === id);
@@ -293,14 +370,16 @@ export function createMock(startPython: () => Python) {
     const finish = (execution: RuntimeExecution, state: RuntimeExecution['state']) => {
         execution.state = state;
         execution.projection = 'applied';
-        const cell = notebooks
-            .find((item) => item.id === session?.notebook_id)
-            ?.cells.find((item) => item.id === execution.cell_id);
-        // ячейку могли изменить во время исполнения: к новому коду прежний вывод не относится
-        if (cell?.kind === 'code' && cell.source === sources.get(execution.execution_id)) {
-            const { outputs, execution_count, output_truncated } = execution;
-            Object.assign(cell, { outputs, execution_count, output_truncated });
-        }
+        commit(() => {
+            const cell = notebooks
+                .find((item) => item.id === session?.notebook_id)
+                ?.cells.find((item) => item.id === execution.cell_id);
+            // ячейку могли изменить во время исполнения: к новому коду прежний вывод не относится
+            if (cell?.kind === 'code' && cell.source === sources.get(execution.execution_id)) {
+                const { outputs, execution_count, output_truncated } = execution;
+                Object.assign(cell, { outputs, execution_count, output_truncated });
+            }
+        });
         log('execution_finished', { execution_id: execution.execution_id });
     };
     /** Выполняет очередь по одной ячейке. */
@@ -386,7 +465,6 @@ export function createMock(startPython: () => Python) {
         void pump();
     };
 
-    type DemoFile = { blob: Blob; modified_at: string; version: string };
     const newFile = (blob: Blob): DemoFile => ({
         blob,
         modified_at: ago(0),
@@ -401,8 +479,33 @@ export function createMock(startPython: () => Python) {
                 ]),
             ),
         ],
-        ['readme.txt', newFile(new Blob(['Файлы демо-окружения хранятся в памяти вкладки\n']))],
+        ['readme.txt', newFile(new Blob(['Файлы демо-окружения хранятся в браузере\n']))],
     ]);
+    const loadFiles = () => {
+        const saved: SavedFile[] | null = read(FILES_KEY);
+        if (!saved) return false;
+        files.clear();
+        for (const { path, data, ...file } of saved) {
+            files.set(path, { ...file, blob: new Blob([Uint8Array.fromBase64(data)]) });
+        }
+        return true;
+    };
+    loadFiles();
+    let saving = Promise.resolve();
+    /** Сохраняет файлы по очереди: чтение содержимого асинхронное. */
+    const saveFiles = () => {
+        if (!storage) return;
+        saving = saving.then(async () => {
+            const saved: SavedFile[] = [];
+            let size = 0;
+            for (const [path, { blob, ...file }] of files) {
+                if (size + blob.size > MAX_SAVED_FILES) continue;
+                size += blob.size;
+                saved.push({ path, ...file, data: (await blob.bytes()).toBase64() });
+            }
+            report(FILES_KEY, write(FILES_KEY, saved) && saved.length === files.size);
+        });
+    };
     const transfers = new Map<string, WorkspaceTransfer & { chunks: Blob[] }>();
     let fileEvents: WorkspaceEvent[] = [];
     const quota = (): WorkspaceQuota => {
@@ -416,6 +519,7 @@ export function createMock(startPython: () => Python) {
     };
     const emit = (event: Omit<WorkspaceEvent, 'seq' | 'quota'>) => {
         fileEvents.push({ ...event, seq: fileEvents.length + 1, quota: quota() });
+        if (event.path) saveFiles();
     };
     const directory = (path: string): WorkspaceDirectory => {
         const prefix = path && `${path}/`;
@@ -588,7 +692,7 @@ export function createMock(startPython: () => Python) {
                 return [cell.kind === 'code' ? { ...cell, outputs: outputs ?? [] } : cell];
             });
             return {
-                notebook: meta(create(name, cells)),
+                notebook: commit(() => meta(create(name, cells))),
                 skipped_raw_cells: source.length - cells.length,
             };
         },
@@ -938,7 +1042,13 @@ export function createMock(startPython: () => Python) {
                     input: unknown,
                     signal?: AbortSignal | null,
                 ) => unknown;
-                const body = await handler(input, init.signal);
+                // тело есть только у изменяющих запросов; импорт ждёт чтения файла и сохраняет сам
+                const changes =
+                    init.body &&
+                    pathname !== '/api/notebooks/import' &&
+                    /^\/api\/(notebooks|cells|comments|sharing)\//.test(pathname);
+                const run = () => handler(input, init.signal);
+                const body = await (changes ? commit(run) : run());
                 if (body === undefined) return new Response(null, { status: 204 });
                 if (typeof body === 'object' && body && 'blob' in body && 'disposition' in body) {
                     return new Response(body.blob as Blob, {
@@ -954,6 +1064,14 @@ export function createMock(startPython: () => Python) {
                 };
                 return Response.json(body, { status });
             }
+        },
+        /**
+         * Перечитывает хранилище после записи другой вкладкой: иначе эта затёрла бы её изменения.
+         * @param key изменённый ключ
+         */
+        reload(key: string | null) {
+            if (key === NOTEBOOKS_KEY) loadNotebooks();
+            if (key === FILES_KEY && loadFiles()) emit({ type: 'resync_required' });
         },
         /**
          * Файл начатого скачивания; передача становится завершённой.

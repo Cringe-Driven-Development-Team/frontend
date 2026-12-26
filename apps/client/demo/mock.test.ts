@@ -24,8 +24,20 @@ const fakePython = (): Python => ({
     stop: () => undefined,
 });
 
-const client = () => {
-    const mock = createMock(fakePython);
+/** Хранилище браузера с пределом размера одной записи. */
+const fakeStorage = (limit = Infinity) => {
+    const data = new Map<string, string>();
+    return {
+        getItem: (key: string) => data.get(key) ?? null,
+        setItem: (key: string, value: string) => {
+            if (value.length > limit) throw new DOMException('', 'QuotaExceededError');
+            data.set(key, value);
+        },
+    };
+};
+
+const client = (...storage: [ReturnType<typeof fakeStorage>?, (() => void)?]) => {
+    const mock = createMock(fakePython, ...storage);
     return async (path: string, body?: object) => {
         const res = await mock.handle(path, body ? { body: JSON.stringify(body) } : {});
         return { status: res.status, data: res.status === 204 ? undefined : await res.json() };
@@ -53,6 +65,75 @@ describe('мок демо', () => {
         expect((await send('/api/notebooks/delete', { id: 2 })).status).toBe(204);
         expect((await send('/api/notebooks/get?id=2')).status).toBe(404);
         expect((await client()('/api/notebooks/get?id=2')).status).toBe(200);
+    });
+
+    test('блокноты, комментарии и файлы переживают обновление страницы', async () => {
+        const storage = fakeStorage();
+        const send = client(storage);
+        const { id } = (await send('/api/notebooks/create', { name: 'Мой' })).data;
+        const { hash } = (await send(`/api/notebooks/get?id=${id}`)).data.notebook;
+        const cell = { notebookId: id, hash, kind: 'code', source: 'x = 1' };
+        const cellId = (await send('/api/cells/create', cell)).data.cell.id;
+        await send('/api/comments/create', { notebookId: id, cellId, text: 'привет' });
+        await send('/api/notebooks/delete', { id: 2 });
+        await send('/api/runtime/files/delete', { path: 'readme.txt' });
+        await Bun.sleep(10);
+
+        const next = client(storage);
+        const { notebook } = (await next(`/api/notebooks/get?id=${id}`)).data;
+        expect(notebook).toMatchObject({ name: 'Мой', cells: [{ source: 'x = 1' }] });
+        expect(notebook.comments_count).toBe(1);
+        expect((await next('/api/notebooks/get?id=2')).status).toBe(404);
+        expect((await next('/api/notebooks/create', { name: 'Ещё' })).data.id).not.toBe(id);
+        const { items } = (await next('/api/runtime/files/list?path=')).data;
+        expect(items.map((item: { name: string }) => item.name)).toEqual(['data']);
+        const files = (await next('/api/runtime/files/list?path=data')).data.items;
+        expect(files[0].size_bytes).toBeGreaterThan(0);
+    });
+
+    test('одновременные правки двух вкладок сохраняются обе', async () => {
+        const storage = fakeStorage();
+        const [first, second] = [client(storage), client(storage)];
+        const prepare = async (send: typeof first, notebookId: number, source: string) => {
+            const { hash, cells } = (await send(`/api/notebooks/get?id=${notebookId}`)).data
+                .notebook;
+            return { notebookId, hash, cellId: cells[1].id, source };
+        };
+        const edits = [await prepare(first, 1, 'a = 1'), await prepare(second, 2, 'b = 2')];
+        const answers = await Promise.all([
+            first('/api/cells/update', edits[0]),
+            second('/api/cells/update', edits[1]),
+        ]);
+        expect(answers.map(({ status }) => status)).toEqual([200, 200]);
+        const next = client(storage);
+        const source = async (id: number) =>
+            (await next(`/api/notebooks/get?id=${id}`)).data.notebook.cells[1].source;
+        expect([await source(1), await source(2)]).toEqual(['a = 1', 'b = 2']);
+    });
+
+    test('панель файлов узнаёт об изменениях другой вкладки', async () => {
+        const storage = fakeStorage();
+        const mock = createMock(fakePython, storage);
+        await client(storage)('/api/runtime/files/delete', { path: 'readme.txt' });
+        await Bun.sleep(10);
+        mock.reload('cellestial-demo:v1:files');
+        const events = await (await mock.handle('/api/runtime/files/events?after=0', {})).json();
+        expect(events.events).toMatchObject([{ type: 'resync_required' }]);
+        const root = await (await mock.handle('/api/runtime/files/list?path=', {})).json();
+        expect(root.items).toHaveLength(1);
+    });
+
+    test('при нехватке места код сохраняется без вывода', async () => {
+        const full = fakeStorage();
+        await client(full)('/api/notebooks/rename', { id: 1, name: 'Имя' });
+        const size = full.getItem('cellestial-demo:v1:notebooks')!.length;
+        const storage = fakeStorage(size - 1);
+        let lost = 0;
+        await client(storage, () => lost++)('/api/notebooks/rename', { id: 1, name: 'Имя' });
+        expect(lost).toBe(1);
+        const { notebook } = (await client(storage)('/api/notebooks/get?id=1')).data;
+        expect(notebook.name).toBe('Имя');
+        expect(notebook.cells[1]).toMatchObject({ outputs: [], execution_count: null });
     });
 
     test('запуск: вывод и файлы ячеек, прерывание не останавливает очередь', async () => {
