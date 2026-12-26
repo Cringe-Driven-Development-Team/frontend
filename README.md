@@ -25,7 +25,7 @@
   - [Локальная разработка](docs/local-development.md)
   - [Контракт API](docs/api-contract.md)
   - [CI и выкатка](docs/release.md)
-  - [Демо на GitHub Pages](docs/demo.md)
+  - [Демо на GitHub Pages](https://github.com/Cringe-Driven-Development-Team/frontend/blob/demo-pages/docs/demo.md) — в ветке `demo-pages`
   - [Статусы задач и восстановление после выкатки](docs/release.md#статусы-задач-и-восстановление)
   - [Архитектура проекта](https://docs.cellestial.ru/documentation/architecture/)
 - 🛠 Разработка

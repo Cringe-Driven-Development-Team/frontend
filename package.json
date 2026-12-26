@@ -15,7 +15,6 @@
         "verify:notebook-import": "bun scripts/dev/verify-notebook-import.ts",
         "dev:trust-windows": "bun scripts/dev/trust-windows.ts",
         "build": "turbo run build",
-        "build:demo": "bun run --cwd apps/client build:demo",
         "image": "turbo run build && docker build -f apps/bff/Dockerfile -t cdd-bff:local .",
         "lint": "turbo run lint lint:scripts",
         "typecheck": "turbo run typecheck typecheck:scripts",
