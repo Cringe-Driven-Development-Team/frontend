@@ -41,14 +41,18 @@ export interface Python {
 /**
  * Заменяет строки `!pip install …` и `%pip install …` вызовом `pip_install` из `runtime.py`.
  * @param source код ячейки
+ * @returns код для запуска и его части между установками без отступа: импорты части загружаются только
+ * после установки перед ней, иначе Pyodide раньше времени поставит свою версию пакета
  */
-export function replacePip(source: string): string {
+export function replacePip(source: string): { code: string; parts: string[] } {
     // shortcut: такая же строка внутри многострочного литерала тоже заменится; мешает — разбирать токены
-    return source.replace(
+    let part = 0;
+    const code = source.replace(
         /^([ \t]*)[!%]pip[ \t]+install\b(.*)$/gm,
         (_line, indent: string, args: string) =>
-            `${indent}await pip_install(${JSON.stringify(args.trim())})`,
+            `${indent}await pip_install(${JSON.stringify(args.trim())}${indent ? '' : `, ${++part}`})`,
     );
+    return { code, parts: code.split(/^await pip_install\(.*\)$/m) };
 }
 
 /** Запускает Pyodide в отдельном потоке: долгий код не блокирует страницу. */
@@ -76,7 +80,7 @@ export function startPython(): Python {
             onOutput = listener;
             running = Promise.withResolvers();
             // oxlint-disable-next-line unicorn/require-post-message-target-origin -- у воркера нет targetOrigin
-            worker.postMessage({ ...cell, source: replacePip(cell.source) });
+            worker.postMessage(cell);
             return running.promise;
         },
         stop: () => worker.terminate(),

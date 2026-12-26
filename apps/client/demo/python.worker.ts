@@ -1,4 +1,4 @@
-import type { FromWorker, ToWorker } from './python';
+import { replacePip, type FromWorker, type ToWorker } from './python';
 import runtimeSource from './runtime.py?raw';
 
 /** Пакеты (numpy, pandas и другие) Pyodide догружает с того же адреса. */
@@ -38,6 +38,16 @@ const stream = (name: 'stdout' | 'stderr') => {
     };
 };
 
+/** Части выполняемой ячейки между установками пакетов. */
+let parts: string[] = [];
+
+/** Загружает пакеты Pyodide, которые импортирует код. */
+const loadImports = (pyodide: Pyodide, code: string) =>
+    // display, HTML и SVG из IPython заменены в runtime.py: сам пакет не нужен
+    pyodide.loadPackagesFromImports(code.replaceAll('IPython', '_'), {
+        messageCallback: () => undefined,
+    });
+
 async function start(): Promise<Pyodide> {
     const { loadPyodide } = await import(/* @vite-ignore */ `${PYODIDE_URL}pyodide.mjs`);
     const pyodide: Pyodide = await loadPyodide({
@@ -48,6 +58,7 @@ async function start(): Promise<Pyodide> {
     pyodide.setStderr(stream('stderr'));
     pyodide.registerJsModule('demo_host', {
         emit: (json: string) => send({ type: 'output', output: JSON.parse(json) }),
+        load_imports: (part: number) => loadImports(pyodide, parts[part] ?? ''),
     });
     pyodide.runPython(runtimeSource);
     return pyodide;
@@ -81,13 +92,11 @@ async function run(pyodide: Pyodide, { source, count, files }: ToWorker) {
         written.set(path, version);
     }
     const before = scan(pyodide);
-    // display, HTML и SVG из IPython заменены в runtime.py: сам пакет не нужен
-    const imports = source.replaceAll('IPython', '_');
-    const pip = source.includes('await pip_install(') ? '\nimport micropip' : '';
-    await pyodide.loadPackagesFromImports(imports + pip, {
-        messageCallback: () => undefined,
-    });
-    await pyodide.globals.get('run_cell')(source, count);
+    const cell = replacePip(source);
+    parts = cell.parts;
+    const pip = cell.code.includes('await pip_install(') ? '\nimport micropip' : '';
+    await loadImports(pyodide, parts[0] + pip);
+    await pyodide.globals.get('run_cell')(cell.code, count);
     const after = scan(pyodide);
     return {
         changed: [...after]

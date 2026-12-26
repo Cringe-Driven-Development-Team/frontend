@@ -10,7 +10,7 @@ import traceback
 import types
 import warnings
 
-from demo_host import emit
+from demo_host import emit, load_imports
 from pyodide.code import eval_code_async
 
 namespace = {"__name__": "__main__", "__builtins__": __builtins__}
@@ -71,8 +71,8 @@ sys.modules["IPython.display"] = ipython.display
 namespace["display"] = display
 
 
-async def pip_install(arguments):
-    """!pip install и %pip install: ставит пакеты через micropip."""
+async def pip_install(arguments, part=None):
+    """!pip install и %pip install: ставит пакеты через micropip, затем грузит импорты части part."""
     packages = []
     for argument in shlex.split(arguments, comments=True):
         if not argument.startswith("-"):
@@ -85,6 +85,8 @@ async def pip_install(arguments):
 
     await micropip.install(packages)
     print("Successfully installed", *packages)
+    if part:
+        await load_imports(part)
 
 
 namespace["pip_install"] = pip_install

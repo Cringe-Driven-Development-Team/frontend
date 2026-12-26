@@ -44,15 +44,21 @@ const client = (...storage: [ReturnType<typeof fakeStorage>?, (() => void)?]) =>
     };
 };
 
-test('!pip и %pip заменяются вызовом, остальной код не меняется', () => {
-    expect(replacePip('!pip install cowsay "rich>=13"\nimport cowsay')).toBe(
-        'await pip_install("cowsay \\"rich>=13\\"")\nimport cowsay',
+test('!pip и %pip заменяются вызовом и делят код на части', () => {
+    const top = replacePip('import a\n!pip install b "c>=1"\nimport b\n%pip install d\nimport d');
+    expect(top.code).toBe(
+        'import a\nawait pip_install("b \\"c>=1\\"", 1)\nimport b\nawait pip_install("d", 2)\nimport d',
     );
-    expect(replacePip('if True:\n    %pip install -q rich')).toBe(
-        'if True:\n    await pip_install("-q rich")',
-    );
+    expect(top.parts.map((part) => part.trim())).toEqual(['import a', 'import b', 'import d']);
+
+    const nested = 'if True:\n    await pip_install("-q rich")';
+    expect(replacePip('if True:\n    %pip install -q rich')).toEqual({
+        code: nested,
+        parts: [nested],
+    });
+
     const code = "print('!pip install x')\n!ls\na = 5 %pip";
-    expect(replacePip(code)).toBe(code);
+    expect(replacePip(code)).toEqual({ code, parts: [code] });
 });
 
 describe('мок демо', () => {
