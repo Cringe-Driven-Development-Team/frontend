@@ -8,7 +8,7 @@ export default defineConfig({
         correctness: 'error',
         suspicious: 'warn',
     },
-    ignorePatterns: ['**/dist/', '**/dist-demo/', 'node_modules/'],
+    ignorePatterns: ['**/dist/', 'node_modules/'],
     rules: {
         'react-hooks/rules-of-hooks': 'error',
         'react-hooks/exhaustive-deps': 'error',

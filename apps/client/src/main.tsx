@@ -40,12 +40,8 @@ onSessionLost(() => {
     void router.navigate({ to: '/login', search: next ? { next } : {}, replace: true });
 });
 
-// в bun run dev и демо SW не регистрируется, локально SW проверяют через bun run preview
-if (
-    !import.meta.env.DEV &&
-    import.meta.env.VITE_BASEPATH === undefined &&
-    'serviceWorker' in navigator
-) {
+// в bun run dev SW не регистрируется, локально SW проверяют через bun run preview
+if (!import.meta.env.DEV && 'serviceWorker' in navigator) {
     // неожидаемый промис
     void navigator.serviceWorker
         .register('/sw.js', { scope: '/' })

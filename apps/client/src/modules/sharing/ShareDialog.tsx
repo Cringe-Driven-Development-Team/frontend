@@ -198,9 +198,7 @@ export function ShareDialog({ notebookId, onClose }: ShareDialogProps) {
     const sharing = typeof load === 'string' ? undefined : load;
     const readers = sharing?.readers;
     const busy = pending !== undefined;
-    const linkUrl = sharing?.link_token
-        ? `${location.origin}${import.meta.env.VITE_BASEPATH ?? ''}/p/${sharing.link_token}`
-        : undefined;
+    const linkUrl = sharing?.link_token ? `${location.origin}/p/${sharing.link_token}` : undefined;
 
     return (
         <Modal
